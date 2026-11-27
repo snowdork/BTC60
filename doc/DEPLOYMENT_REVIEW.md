@@ -1,58 +1,68 @@
-# Deployment readiness review — November 14, 2026
+# Deployment readiness review — November 27, 2026
 
-The local cleanup is ready for review before updating the VPS. The worktree is
-based on Phase-10 commit `144a808`; no VPS deployment, real container restart,
-database reset or proxy change was performed in this pass.
+The Work-1 game upgrade is ready for a VPS Docker recreate. No production deploy,
+database reset, or host Caddy change was performed in this pass.
 
-## Current changes and evidence
+## Current upgrade (evidence)
 
-- Interval identity shows duration clock, coin icon and UTC range. Larger coin
-  buttons omit duplicate tickers and retain accessible names/image fallbacks.
-- Hour aligns 60, 15, 30 and 5-minute rows with the chart. All twelve five-minute
-  cards share its axis; narrow screens scroll the full timeline with pinned labels.
-- Price formatters are reused, idle header ticks skip prediction-history scans,
-  and handled provider HTTP errors close their response streams. Removed obsolete
-  CSS and test connection leaks. See [performance measurements](VPS_PERFORMANCE.md).
-- `restart-docker.sh` restarts existing containers by default. `--recreate` builds
-  before stopping the app, then replaces it and waits for health. Initial-start
-  helpers explicitly recreate. Docker lifecycle regressions use mocks.
-- The full regression suite, offline desktop/phone layout checks, shell syntax,
-  static export and Compose configuration checks pass; the dated
-  [test report](TEST_RESULTS.md) records counts, commands and limits.
+- Contest economy: **C$ 10,000** on signup day, then daily **C$ 10,000** only when
+  the prior GMT day had contest activity, plus **C$ 10,000** unlocked on the first
+  prediction in each GMT hour. The 1,000-credit per-prediction cap is removed.
+  Rule version: `daily-10k-prior-day-activity-v6`.
+- Startup backfills v4 `contest_entries.daily_id IS NULL` rows onto their GMT-day
+  contest so cutover-day spend, returns, and daily standings stay correct. Schema
+  changes remain non-destructive (`CREATE IF NOT EXISTS`; volume preserved).
+- Daily contest board, `lastDayContest` on account payloads, and welcome/auth
+  metal styling (`metal.css`, new backgrounds, terminal menu) ship with the app
+  image. Docker serves `src/frontend/`; regenerate `dist/` only for static export.
+- `restart-docker.sh` stops every Predict60 container before start/recreate so
+  local and VPS stacks cannot fight over port 8085. Watchdog fixture copies
+  `local_settings.py` with `p60_logging.py`.
+- Unit regressions cover the new grants, daily finalization, and v4→v5 daily_id
+  backfill. Oil/Weather stay coming-soon; Oil key rotation remains in `TODO.md`.
 
 ## Next VPS update (not yet executed)
 
-1. Review and synchronize the intended source revision on the VPS. Confirm the
-   existing deployment mode and retain its previous image/version for rollback.
-2. Take a consistent database backup and copy it off-host using
-   [Docker data and upgrades](../deploy/DOCKER.md#data-and-upgrades). Record the
-   backup and rollback image privately; preserve the existing volume and settings.
-3. Validate the VPS profile and Compose configuration from that checkout:
+1. Commit or sync the Work-1 revision onto the VPS checkout. Confirm Docker mode
+   (`p60` on `127.0.0.1:8085`, host Caddy). Keep the previous image tag for rollback.
+2. Backup the SQLite volume and copy it off-host
+   ([Docker data and upgrades](../deploy/DOCKER.md#data-and-upgrades)).
+3. Validate:
 
    ```bash
    bash scripts/setup-vps.sh --check
    sudo docker compose --env-file .env -f compose.yaml config --quiet
    ```
 
-4. For the existing VPS Docker deployment, apply code and environment changes:
+4. Recreate (plain restart will not pick up this source update):
 
    ```bash
    sudo bash scripts/restart-docker.sh --recreate
    ```
 
-   A plain restart keeps the old image/environment and will not apply this source
-   update. Recreation preserves the data volume and shared HTTPS proxy. Startup
-   applies migrations without a reset; a failed build leaves the current app up.
-5. Run `bash deploy/check-vps.sh` and inspect app health/logs. Verify existing-user
-   login, the two layouts, live quotes, a controlled prediction/settlement cycle,
-   and the next hour's balance. Check the other shared-proxy site as described in
-   [VPS operation](../deploy/VPS.md). Follow the [release checklist](QA_CHECKLIST.md)
-   for persistence and backup restoration using separate test storage.
+   Preserves `p60-data`. Startup backfills `daily_id` and creates daily contests
+   without a reset. A failed build leaves the current app up.
+5. Verify with `bash deploy/check-vps.sh`, then login, Interval/Hour UI, a live
+   quote, one prediction/settlement, the new 10k daily / play-to-earn hour balance,
+   Contests (hourly + daily), and Phunky on 8086. Follow [QA_CHECKLIST.md](QA_CHECKLIST.md).
 
-Production provider availability, public HTTPS, container startup and load
-capacity still require verification on the VPS. Keep one app process and measure
-before tuning concurrency. Full account-history responses and live standings
-remain scaling limits; finalized standings already use bounded database reads.
+Expect a same-day grant-model jump for active players (v4 1k/hour → v5 10k day +
+10k/hour). Pre-upgrade spend still counts after backfill. Prefer deploying near
+00:00 GMT if you want a cleaner credit-day boundary. Host Caddy only needs a
+reload if its file changed; app rebuilds alone do not update the proxy.
+
+Production HTTPS, provider availability, and load still need verification on the
+VPS. Keep one app process. Oil remains disabled until `TODO.md` key rotation.
+
+---
+
+# Archived deployment readiness review — November 14, 2026
+
+The local cleanup was ready for review before updating the VPS. The worktree was
+based on Phase-10 commit `144a808`; no VPS deployment was performed in that pass.
+Interval/Hour HUD cleanup, performance fixes, and explicit Docker `--recreate`
+behavior are documented in [VPS_PERFORMANCE.md](VPS_PERFORMANCE.md) and
+[TEST_RESULTS.md](TEST_RESULTS.md).
 
 ---
 

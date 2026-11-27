@@ -47,7 +47,6 @@ DB = Path(os.environ.get('PREDICT60_DB') or os.environ.get('P60_DB')
           or os.environ.get('BTC60_DB') or DEFAULT_DB)
 QUOTES = {'60-0': 68, '30-0': 54, '30-1': 58, '15-0': 49, '15-1': 57, '15-2': 62, '15-3': 50}
 QUOTES.update({f'5-{index}': 50 for index in range(12)})
-MAX_PREDICTION_CREDITS = 1000
 COMING_SOON_CATEGORIES = {'oil', 'weather'}
 AUTH_ATTEMPTS = {}
 AUTH_LOCK = threading.Lock()
@@ -61,6 +60,8 @@ PUBLIC_ASSETS = {
     'assets/backgrounds/hourly-markets.webp',
     'assets/backgrounds/icy-coins-color.webp',
     'assets/backgrounds/sea-islands.webp',
+    'assets/backgrounds/tropical-markets.webp',
+    'assets/backgrounds/markets-horizon.webp',
     'assets/backgrounds/playfield.webp',
     'assets/brand/p60-mark.svg',
     'assets/fonts/manrope-latin.woff2',
@@ -87,6 +88,7 @@ PUBLIC_FILES = {
     'login.html',
     'market-model.js',
     'market-detail.js',
+    'metal.css',
     'minute-trend.js',
     'portfolio-model.js',
     'portfolio.css',
@@ -98,6 +100,7 @@ PUBLIC_FILES = {
     'theme.css',
     'theme.js',
     'orientation.js',
+    'terminal-menu.js',
     'island-auth.css',
     'welcome.css',
     'welcome.js',
@@ -765,7 +768,8 @@ class Handler(SimpleHTTPRequestHandler):
             positions = [dict(row) for row in conn.execute("SELECT p.*,CASE WHEN ce.prediction_id IS NULL THEN 'practice' ELSE 'contest' END AS mode,i.category,i.name AS instrument_name,i.unit,ps.provider AS pricing_source,s.close_price,s.outcome,s.payout_cents,s.settled_at,s.source FROM predictions p LEFT JOIN contest_entries ce ON ce.prediction_id=p.id JOIN coins i ON i.symbol=p.coin LEFT JOIN prediction_sources ps ON ps.prediction_id=p.id LEFT JOIN settlements s ON s.prediction_id=p.id WHERE p.user_id=? ORDER BY p.created_at DESC", (session['user_id'],))]
             contest_wallet = contests.wallet(conn, session['user_id'])
             last_hour = contests.last_hour_score(conn, session['user_id'])
-        return {'user': dict(user), 'csrf': session['csrf'], 'predictions': positions, 'contestWallet': contest_wallet, 'lastHourContest': last_hour}
+            last_day = contests.last_day_score(conn, session['user_id'])
+        return {'user': dict(user), 'csrf': session['csrf'], 'predictions': positions, 'contestWallet': contest_wallet, 'lastHourContest': last_hour, 'lastDayContest': last_day}
 
     def do_GET(self):
         """Dispatch read endpoints and enforce authentication and the static-file allowlist."""
@@ -781,10 +785,13 @@ class Handler(SimpleHTTPRequestHandler):
                 before = int(query['before'][0]) if 'before' in query else None
                 if before is not None and not 0 <= before <= 253402300799:
                     raise ValueError()
+                kind = query.get('kind', ['hourly'])[0]
+                if kind not in ('hourly', 'daily'):
+                    raise ValueError()
             except (ValueError, TypeError):
-                return self.reply(400, {'error': 'Choose a valid history timestamp.'})
+                return self.reply(400, {'error': 'Choose a valid history timestamp or contest kind.'})
             with connect() as conn:
-                dashboard = contests.dashboard(conn, session['user_id'], before=before)
+                dashboard = contests.dashboard(conn, session['user_id'], before=before, kind=kind)
             return self.reply(200, dashboard)
         if path == '/api/auth/google/csrf':
             # A cross-origin page cannot read this JSON or set our custom header.
@@ -1210,7 +1217,7 @@ class Handler(SimpleHTTPRequestHandler):
         """Validate order timing and budget, freeze the provider quote, and atomically debit and save an idempotent order."""
         mode = data.get('mode', 'contest')
         if mode != 'contest':
-            raise ValueError('Practice mode is no longer available. Use hourly contests.')
+            raise ValueError('Practice mode is no longer available. Use contests.')
         coin, market_id, side = data.get('coin'), data.get('marketId'), data.get('side')
         budget, request_id = data.get('budget'), data.get('requestId')
         if not isinstance(coin, str) or not isinstance(market_id,str) or not isinstance(side,str):
@@ -1221,8 +1228,8 @@ class Handler(SimpleHTTPRequestHandler):
             raise ValueError('Invalid market or prediction.')
         if available_coin['category'] in COMING_SOON_CATEGORIES:
             raise ValueError(f"{available_coin['category'].title()} predictions are coming soon.")
-        if isinstance(budget, bool) or not isinstance(budget, (int, float)) or not math.isfinite(budget) or not 1 <= budget <= MAX_PREDICTION_CREDITS:
-            raise ValueError('Enter a prediction budget from 1 to 1,000 credits.')
+        if isinstance(budget, bool) or not isinstance(budget, (int, float)) or not math.isfinite(budget) or budget < 1:
+            raise ValueError('Enter a prediction budget of at least 1 credit.')
         if not isinstance(request_id, str) or not re.fullmatch(r'[a-zA-Z0-9-]{16,80}', request_id):
             raise ValueError('Invalid request ID.')
         with connect() as conn:

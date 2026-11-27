@@ -1,5 +1,5 @@
 /** @module contests
- * Display hourly credit tallies, final winners, and paginated GMT history.
+ * Display daily and hourly credit tallies, final winners, and paginated GMT history.
  */
 (() => {
   const /** Find a contest interface node. */ $=id=>document.getElementById(id);
@@ -8,6 +8,15 @@
   const /** Format an hourly gain or loss. */ signed=cents=>(cents>0?'+':'')+credits(cents);
   const /** Describe a gift-card pool or award in USD. */ prizeLabel=p=>`$${(p.amount/100).toFixed(2)} gift card`;
   let snapshot=null,busy=false,before=null,chooseHour=null,followCurrent=true,recent=[],selectedHour=null;
+  /** Fill a standings table body from leader rows. */ function fillLeaders(bodyId,emptyId,period){
+    $(bodyId).replaceChildren();
+    for(const row of period?.leaders||[]){
+      const tr=document.createElement('tr');
+      for(const value of [row.rank,row.name,signed(row.score_cents),row.predictions,row.pending]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+      $(bodyId).append(tr);
+    }
+    $(emptyId).hidden=!!period?.leaders.length;
+  }
   /** Build period choices while retaining the selection within the loaded history page. */ function periods(){
     const selected=$('contest-period').value;
     $('contest-period').replaceChildren();
@@ -22,13 +31,28 @@
     chooseHour=null;
     render();
   }
-  /** Render safe text content for the selected hour, personal history, and winners. */ function render(){
+  /** Render wallet, daily board, selected hour, personal history, and winners. */ function render(){
     if(!snapshot)return;
     const wallet=snapshot.wallet;
-    $('contest-wallet').textContent=credits(wallet.remaining_cents)+' credits';
+    const spendable=wallet.remaining_cents+(wallet.hourBonusPending?wallet.hourBonusCredits*100:0);
+    $('contest-wallet').textContent=credits(spendable)+' credits';
     $('contest-reset').textContent=utc(wallet.resets_at);
     $('contest-tally').textContent=signed(wallet.net_cents)+' credits';
-    $('contest-reset-note').textContent='Settled winnings can be used again this hour. Final score is ending credits minus 1,000. Every player starts each new GMT hour with 1,000 credits, even while earlier results await settlement.';
+    const dailyNote=wallet.dailyBonusEligible
+      ?` Today's daily grant is ${credits(wallet.dailyBonusCredits*100)} credits (signup day, or you played yesterday).`
+      :` No daily grant today—play at least once on a GMT day to unlock the next day's ${credits(wallet.dailyCredits*100)} daily bonus.`;
+    const bonusNote=wallet.hourBonusPending
+      ?` Place a prediction this hour to unlock another ${credits(wallet.hourBonusCredits*100)} credits. Skipping hours is fine—come back later and the first prediction still earns that hour's bonus.`
+      :` This hour's bonus is unlocked (${wallet.playedHours} hour${wallet.playedHours===1?'':'s'} played today). Play again next hour to unlock that hour's bonus.`;
+    $('contest-reset-note').textContent=`${dailyNote}${bonusNote} Settled winnings can be reused today. Unused credits do not carry past 00:00 GMT. Daily winners are declared after the day settles.`;
+    const daily=snapshot.daily;
+    $('daily-title').textContent=daily?`${utc(daily.starts_at)} – ${utc(daily.ends_at)}`:'Daily contest';
+    $('daily-state').textContent=daily?({final:'FINAL DAILY RESULTS',open:'LIVE · TODAY',upcoming:'UPCOMING',awaiting_settlement:'AWAITING SETTLEMENT'}[daily.state]):'TODAY';
+    $('daily-participants').textContent=daily?`${daily.participants} players`:'';
+    $('daily-prize-pool').textContent=daily?.prizes.length?`Reserved pools: ${daily.prizes.map(p=>prizeLabel(p)+' · '+p.description).join(' / ')}`:'Recognition only · No daily prize pool scheduled.';
+    $('daily-mine').textContent=daily?.mine?`Your rank: ${daily.mine.rank} · ${signed(daily.mine.score_cents)} credits won / lost · ${daily.mine.pending} pending`:'You have no entries today yet.';
+    $('daily-winner-line').textContent=daily?.state==='final'?(daily.winners.length?`Daily winner${daily.winners.length>1?'s':''}: ${daily.winners.map(row=>row.name).join(', ')} · ${signed(daily.winners[0].score_cents)} net credits`:'No winner — no entries.'):'Daily winners are declared after 00:00 GMT once every prediction for the day settles.';
+    fillLeaders('daily-leaders','daily-empty',daily);
     const period=snapshot.contests.find(p=>String(p.id)===$('contest-period').value);
     const current=snapshot.wallet.starts_at;
     const localZone=Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -36,19 +60,13 @@
     $('contest-local-hour').textContent=selectedHour===null?`Local timezone: ${localZone}`:`Local time: ${localFormat.format(new Date(selectedHour*1000))} – ${localFormat.format(new Date((selectedHour+3600)*1000))} · ${localZone}`;
     $('contest-prev').disabled=busy||selectedHour===null;
     $('contest-next').disabled=busy||selectedHour===null||selectedHour>=current;
-    $('contest-leaders').replaceChildren();
     $('contest-title').textContent=period?`${utc(period.starts_at)} – ${utc(period.ends_at)}`:'No recorded contest for this hour';
     $('contest-state').textContent=period?({final:'FINAL RESULTS',open:'LIVE · PROVISIONAL',upcoming:'UPCOMING',awaiting_settlement:'AWAITING SETTLEMENT'}[period.state]):'NO ENTRIES';
     $('contest-participants').textContent=period?`${period.participants} players`:'';
     $('contest-prize-pool').textContent=period?.prizes.length?`Reserved pools: ${period.prizes.map(p=>prizeLabel(p)+' · '+p.description).join(' / ')}`:'Recognition only · No prize pool scheduled.';
     $('contest-mine').textContent=period?.mine?`Your rank: ${period.mine.rank} · ${signed(period.mine.score_cents)} credits won / lost · ${period.mine.pending} pending`:'You have no entries in this hour.';
     $('contest-winner').textContent=period?.state==='final'?(period.winners.length?`Winner${period.winners.length>1?'s':''}: ${period.winners.map(row=>row.name).join(', ')} · ${signed(period.winners[0].score_cents)} net credits`:'No winner — no entries.'):'Winner declared after all hourly predictions settle.';
-    for(const row of period?.leaders||[]){
-      const tr=document.createElement('tr');
-      for(const value of [row.rank,row.name,signed(row.score_cents),row.predictions,row.pending]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
-      $('contest-leaders').append(tr);
-    }
-    $('contest-empty').hidden=!!period?.leaders.length;
+    fillLeaders('contest-leaders','contest-empty',period);
     $('contest-history').replaceChildren();
     for(const hour of recent.filter(p=>p.state!=='upcoming'&&p.starts_at>snapshot.wallet.starts_at-86400&&p.starts_at<=snapshot.wallet.starts_at)){
       const tr=document.createElement('tr'),cell=document.createElement('td'),button=document.createElement('button');
@@ -118,10 +136,11 @@
     if(busy)return;
     const value=$('contest-date').value,hour=value?Date.parse(value+'Z')/1000:NaN;
     if(!Number.isFinite(hour)||hour>Date.now()/1000){$('contest-find-error').textContent='Choose a current or previous GMT hour.';return;}
-    jump(Math.floor(hour/3600)*3600);
+    $('contest-find-error').textContent='';
     closeLookup();
+    jump(Math.floor(hour/3600)*3600);
   });
-  window.addEventListener('account-update',refresh);
-  document.addEventListener('visibilitychange',refresh);
-  setInterval(refresh,15000);refresh();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+  setInterval(refresh,15000);
+  refresh();
 })();

@@ -6,16 +6,17 @@ context; launch countries/states and participant ages remain undecided.
 
 ## Implemented now
 
-The app includes UTC hourly contests with 1,000 credits per player each hour,
-provisional leaderboards, immutable final rankings, shared first-place winners,
-and prize records. Contest submissions reserve at most 1,000 credits per
-instrument/interval in aggregate across both directions. Daily contests are disabled.
+The app includes UTC daily and hourly contests. Signup day starts with 10,000
+credits; afterward the daily 10,000 requires prior-GMT-day contest activity. The
+first prediction in a GMT hour unlocks another 10,000 for that hour.
+There is no fixed per-prediction stake cap beyond available balance. Provisional
+leaderboards, immutable final rankings, shared first-place winners, and prize
+records apply to both periods.
 
-Settled payouts return to the hourly balance and can be reused that hour.
-Final score is ending credits minus 1,000. Final rankings wait for all entries
-to settle; the next GMT hour starts with 1,000 fresh credits independently of prior results.
-Unspent credits do not carry forward. Current and recent periods plus upcoming
-reserved pools appear on the contest page.
+Settled payouts return to the shared daily balance and can be reused that day.
+Scores are settled net credits. Daily winners are declared after 00:00 GMT once
+all entries settle. Unspent credits do not carry past the GMT day reset. Current
+and recent periods plus upcoming reserved pools appear on the contest page.
 
 Operators can record funded gift-card pools before a contest starts.
 Tied winners share the pool; remaining indivisible cents are assigned by

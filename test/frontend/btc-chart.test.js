@@ -97,16 +97,17 @@ test('returning from another page reconnects the chart without losing recorded p
  }
 });
 
-test('hourly banner pairs the dollar move with its signed percentage, including small changes',async()=>{
+test('hourly banner shows a bold signed percentage without dollar or hour labels',async()=>{
  for(const [spot,label,color] of [
-  [110,'+$10.00 (+10.00%) this hour','var(--green)'],
-  [90,'−$10.00 (−10.00%) this hour','var(--red)'],
-  [100,'+$0.00 (+0.00%) this hour','var(--green)'],
-  [100.0015,'+$0.00 (+0.0015%) this hour','var(--green)']
+  [110,'+10.00%','var(--green)'],
+  [90,'−10.00%','var(--red)'],
+  [100,'+0.00%','var(--green)'],
+  [100.0015,'+0.0015%','var(--green)']
  ]){
   const h=chartHarness({quote:({now})=>({price:String(spot),time:new Date(now).toISOString()})});await flush();
   assert.equal(h.element('btc-change').textContent,label);
   assert.equal(h.element('btc-change').style.color,color);
+  assert.equal(h.element('btc-change').style.fontWeight,'700');
  }
 });
 
@@ -114,7 +115,7 @@ test('hourly banner waits for the exact opening benchmark before showing a perce
  const opening=Date.UTC(2026,9,12,16,59)/1000;
  for(const value of [null,0]){
   const h=chartHarness({transformCandles:rows=>value===null?rows.filter(c=>c[0]!==opening):rows.map(c=>c[0]===opening?[...c.slice(0,4),value,1]:c)});await flush();
-  assert.equal(h.element('btc-change').textContent,'Waiting for price data');
+  assert.equal(h.element('btc-change').textContent,'—');
  }
 });
 
@@ -122,7 +123,7 @@ test('historical banner calculates the percentage from the selected hour opening
  const closing=Date.UTC(2026,9,12,16,59)/1000;
  const h=chartHarness({transformCandles:rows=>rows.map(c=>[...c.slice(0,4),c[0]===closing?110:100,1])});await flush();
  h.element('previous-hour').listeners.click();await flush();
- assert.equal(h.element('btc-change').textContent,'+$10.00 (+10.00%) that hour');
+ assert.equal(h.element('btc-change').textContent,'+10.00%');
 });
 
 test('full-hour rows and graph share a moving time axis after resize and hide it for history',async()=>{

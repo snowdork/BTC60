@@ -910,9 +910,8 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 :root .terminal-page #hour-overview .tier[data-duration="5"]{--tier-color:#fbbf24}
 #hour-overview .timeline-stack{min-width:1200px;--chart-height:var(--price-chart-height)}
 #hour-overview .hour-chart{margin:0 0 14px;border-radius:12px;overflow:hidden;background:#000}
-#hour-overview .chart-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;height:auto;min-height:64px;padding:12px 55px;gap:16px;background:var(--surface)}
-#hour-overview .chart-toolbar .play-market-identity{display:flex;gap:12px;align-items:center;min-width:0}
-#hour-overview #price-coin-icon{width:48px;height:48px;object-fit:contain;flex-shrink:0}
+#hour-overview .chart-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;height:auto;min-height:52px;padding:10px 55px;gap:12px;background:var(--surface)}
+#hour-overview .chart-toolbar .chart-hour-caption{display:flex;gap:12px;align-items:center;min-width:0}
 #hour-overview .overview-timeframe{font-size:17px;font-weight:700;color:var(--overview-color);font-variant-numeric:tabular-nums}
 #hour-overview .chart-plot{height:var(--chart-height);background:#000;min-width:0;--muted:#9ca3af}
 #hour-overview #btc-line{stroke:#f5f5f5}
@@ -956,11 +955,14 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 }
 @media(max-width:700px){
  #hour-overview .chart-toolbar{grid-template-columns:minmax(0,1fr) auto;padding:10px 12px;gap:10px}
- #hour-overview .chart-toolbar .play-market-identity{grid-column:1/-1;gap:8px}
- #hour-overview #current-hour{grid-column:2;grid-row:2;font-size:11px}
- #hour-overview #price-coin-icon{width:40px;height:40px}
- #hour-overview .chart-toolbar .interval-clock{width:40px;height:40px}
+ #hour-overview .chart-toolbar .chart-hour-caption{gap:8px}
+ #hour-overview #current-hour{font-size:11px}
+ #hour-overview .chart-toolbar .interval-clock{width:36px;height:36px}
  #hour-overview .overview-timeframe{font-size:12px}
+ #hour-overview .chart-spot{max-width:min(92%,380px);flex-wrap:wrap;align-items:flex-start;gap:4px 6px}
+ #hour-overview .chart-spot .spot{flex:1 1 100%;gap:2px 8px}
+ #hour-overview .chart-spot #btc-spot{font-weight:700}
+ #hour-overview .chart-spot #btc-change{font-size:9px;font-weight:700}
  #hour-overview .chart-times{font-size:10px}
  #hour-overview .market-card{min-height:138px!important;padding:12px!important}
 }

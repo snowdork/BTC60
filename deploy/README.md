@@ -27,7 +27,9 @@ current image and environment. First startup and source/configuration updates
 require recreation; the setup `--start` and `start-docker.sh` entrypoints request it automatically.
 
 The local image is `p60:local-dev`; VPS images use `p60:${P60_IMAGE_TAG}`.
-When running both on one host, set a different `P60_PORT` in `.env.local`.
+Local and VPS both default to port **8085**. `restart-docker.sh` (and setup
+`--start`) stop every Predict60 container before starting the selected
+deployment, so only one owns that port; data volumes are preserved.
 Keep `.env` and `.env.local` private and use the examples under `deploy/` for
 new installations. Configure `GOOGLE_CLIENT_ID` in the selected environment
 file; the backend and all Google sign-in pages use that same value.

@@ -124,14 +124,17 @@ whether the data is mocked. Use current, completed, pending and upcoming plays.
 Use mocked provider fixtures for deterministic cutoff, outage and retry cases.
 Use a separate end-to-end check for live provider and public HTTPS behavior.
 
-- Confirm accepts 1–1,000 credits within the remaining hourly balance. Replaying
-  the same request ID does not create/spend twice. A late, stale or invalid order
-  has no wallet effect. Inspect authoritative saved execution terms.
+- Confirm accepts any stake of at least 1 credit within the available balance
+  (daily 10k plus unlocked hourly grants). Replaying the same request ID does
+  not create/spend twice. A late, stale or invalid order has no wallet effect.
+  Inspect authoritative saved execution terms.
 - Exact preceding-minute closes determine outcomes; ties resolve Up. Missing
   benchmarks leave orders pending and retryable. Winning payouts credit once.
-- Current-hour returns can be reused; the next GMT hour receives a fresh
-  allowance independently of prior pending settlements. Final ranks/prizes wait
-  for every entry, and equal scores share ranks.
+- Same-day returns can be reused; the next GMT day receives a fresh 10,000-credit
+  daily grant only when the prior day had contest activity. A skipped day forfeits
+  that daily grant while hourly unlocks still work. The first prediction in an hour
+  unlocks that hour's 10,000 even after skipped hours. Final ranks/prizes wait for
+  every entry, and equal scores share ranks.
 - Idle settlement and contests awaiting benchmarks do not acquire SQLite's
   writer lock. A closed empty contest still finalizes. Provider work happens
   outside writer transactions. Concurrency/overload slots remain bounded.
@@ -153,8 +156,10 @@ test storage and its account/prediction data checked.
 `restart-docker.sh` defaults to restarting the existing container with its current
 image and environment. `--recreate` builds first, then replaces the selected app
 and checks health; a failed build leaves it running. A missing container requires
-`--recreate`. Setup `--start` and `deploy/start-docker.sh` explicitly recreate.
-Verify both local and VPS paths with mocks before any real lifecycle check.
+`--recreate`. Before starting, both paths stop every Predict60 Docker container
+so local and VPS can share host port 8085. Setup `--start` and
+`deploy/start-docker.sh` explicitly recreate. Verify both local and VPS paths
+with mocks before any real lifecycle check.
 
 The profile reset commands require explicit `--confirm-reset` and permanently
 empty the selected database's game/account state after saving a safety backup.

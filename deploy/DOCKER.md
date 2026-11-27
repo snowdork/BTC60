@@ -81,12 +81,13 @@ does not require resetting accounts or removing volumes.
 `start-docker.sh` delegates to `scripts/restart-docker.sh --recreate`; both can
 be called from any directory. They explicitly use this checkout's `compose.yaml`
 and `.env`, validate Compose without printing secrets, and check daemon access.
-Recreation builds the app and waits up to 120 seconds for service readiness. Use a recent
-Compose plugin supporting `up --wait`. If startup fails, containers remain
-available for log inspection; correct the problem and rerun the command. App
-startup does not verify public DNS or certificate issuance, so check the public
-HTTPS endpoint separately. After a successful build, the helper stops an installed
-`predict60.service` before starting the container; run with `sudo` when required.
+Recreation builds the app, stops sibling Predict60 containers, and waits up to
+120 seconds for service readiness. Use a recent Compose plugin supporting
+`up --wait`. If startup fails, containers remain available for log inspection;
+correct the problem and rerun the command. App startup does not verify public
+DNS or certificate issuance, so check the public HTTPS endpoint separately.
+After a successful build, the helper stops an installed `predict60.service`
+before starting the container; run with `sudo` when required.
 It does not import an existing database; complete the data import below before
 first startup if needed.
 
@@ -126,12 +127,21 @@ sudo bash scripts/restart-docker.sh --recreate
 The default never builds or creates containers. If the app container is missing,
 it exits with instructions to use `--recreate`. Both paths check app readiness.
 
-After a successful build, the restart helper stops `predict60.service` when it
-is installed, before replacing/starting the Docker app. Run the helper with
-`sudo` for this handoff. If stopping the service fails, Docker replacement is
-aborted. A failed build leaves the host service running. Stopping the service
-does not disable its boot startup; use `sudo systemctl disable predict60` if
-Docker will permanently replace the host service.
+Local and VPS both default to host port **8085**. Before starting (after a
+successful build when using `--recreate`), the helper:
+
+1. Stops `predict60.service` when it is installed.
+2. Stops every Predict60 Docker container (`p60-local` and Compose projects
+   `p60` / `p60-local`).
+3. Starts or recreates only the selected deployment.
+
+Volumes are preserved. Only one Predict60 app owns 8085 at a time; switch
+between local and VPS by running the matching restart command. A failed build
+leaves the host service and running containers untouched. Run the helper with
+`sudo` for the service handoff. If stopping the service fails, Docker
+replacement is aborted. Stopping the service does not disable its boot startup;
+use `sudo systemctl disable predict60` if Docker will permanently replace the
+host service.
 
 ### Switching to the host server
 

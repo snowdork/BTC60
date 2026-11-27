@@ -230,7 +230,7 @@ live feed.
 | `test/frontend/market-model.test.js`, `test/frontend/portfolio-model.test.js` | Interval layout, Up/Down outcomes, probability and volatility calculations, cutoff rules, credit limits, payout rounding, settled P/L and numeric history sorting. |
 | `test/frontend/community.test.js`, `test/frontend/contests.test.js`, `test/frontend/sponsor.test.js` | Community polling recovery, hourly score states, contest history and lookup, pending resets, safe sponsor links and absent/failed sponsor configuration. |
 | `server_test.py` | Exact-minute benchmark cache reuse, wider-window bounded recovery, malformed/truncated responses, permanent provider rejection and closed HTTP error streams, HTTP accounts, signup code, password changes, CSRF/origin/proxy/cookie rules, credit cap, idempotent predictions, settlement, health, catalog, community, protected pages and static allowlist/compression/HEAD. |
-| `contests_test.py` | Shared hourly wallet, concurrent spending, reusable winnings, hour boundaries, independent resets, finalization, ties, history, migration, gift-card pools and private-reference isolation. |
+| `contests_test.py` | Daily 10k + play-to-earn hourly 10k wallet, skip-hour unlocks, concurrent spending, reusable winnings, day/hour boundaries, daily winners, finalization, ties, history, migration, gift-card pools and private-reference isolation. |
 | `categories_test.py` | Idempotent catalog migrations, ten-coin upgrades, custom-capacity preservation, and preservation of legacy simulated settlement sources. |
 | `odds_test.py` | Browser/server parity, volatility response, calibration, settlement horizon, resumable/deduplicated history downloads and closed error responses on retries/exhaustion. |
 | `live_oil_test.py`, `oilprice_api_test.py`, `weather_test.py` | Provider timestamps, exact observation boundaries, unavailable/stale/mismatched data, credential/error handling and dormant category behavior. These tests do not enable Oil or Weather trading. |
@@ -259,24 +259,31 @@ depend on the wall clock being outside the last 5 seconds of the hour.
 
 ## Credit limits
 
-The API and quote-model tests cover acceptance at 1,000 credits and rejection
-above the cap, including fractional overages and unchanged balances after a
-rejection. In the browser, check that MAX selects the smaller of 1,000 and the
-available balance. Confirm account/portfolio values show credits while live
-crypto prices and settlement benchmarks still show USD. Existing amounts are
-preserved in hundredths of a credit.
+Signup starts with a 10,000-credit GMT-day grant (`remaining_cents == 1_000_000`,
+`dailyBonusEligible == true`, `hourBonusPending == true`). After signup day, the
+daily grant requires prior-GMT-day contest activity (`dailyBonusEligible`). The
+first prediction in a GMT hour unlocks another 10,000 credits before the debit.
+Skipping hours is allowed; skipping an entire day forfeits the next daily grant
+while hourly unlocks still work. There is no fixed per-order cap; budgets below
+1 credit are rejected, and overspending the available grant pool is rejected
+without creating a prediction.
+
+In the browser, MAX uses the spendable balance including a pending hourly unlock
+when the current hour has not been played yet. Confirm account/portfolio values
+show credits while live crypto prices and settlement benchmarks still show USD.
+Existing amounts are preserved in hundredths of a credit.
 
 The HTTP regression assertions use `contestWallet.remaining_cents` and
 `contestWallet.spent_cents` for new orders. A successful contest prediction must
 not debit the legacy `user.balance_cents` practice balance. Replaying the same
 request ID must preserve both the wallet and the single saved prediction. Winning
 payouts are checked once, losing payouts are zero, and settlement is user-scoped.
-A rejected over-cap order must create no prediction and spend no contest credits.
 
-Contest tests cover allowance limits, concurrent entries, UTC rollover, score
-finalization, ties, prize allocation retries, and private-reference isolation.
-External gift-card delivery is not implemented. Gift cards are the only supported
-prize type; tests reject other types on both new and existing database schemas.
+Contest tests cover daily/hourly grants, skip-hour unlocks, concurrent entries,
+UTC day/hour rollover, daily winner finalization, ties, prize allocation retries,
+and private-reference isolation. External gift-card delivery is not implemented.
+Gift cards are the only supported prize type; tests reject other types on both
+new and existing database schemas.
 
 ## Docker restart helper regressions
 
@@ -295,9 +302,12 @@ The tests substitute a fake Docker executable and exercise
   recreate or run command occurs afterward.
 - VPS recreation builds before `up -d --no-build --no-deps --force-recreate --wait`
   and never calls `down`. Initial-start and setup `--start` request recreation explicitly.
-- Both modes stop an installed `predict60.service` after preflight and any requested build, before
-  replacing/starting Docker. An absent service is skipped; a failed service stop
-  aborts Docker replacement. The systemctl commands are mocked.
+- Both modes stop an installed `predict60.service` after preflight and any requested build, then
+  stop every Predict60 Docker container (`p60-local` and Compose projects `p60` /
+  `p60-local`), before replacing/starting Docker. An absent service is skipped; a
+  failed service stop aborts Docker replacement. The systemctl commands are mocked.
+- Local recreate refuses a leftover non-Predict60 publisher on `P60_PORT` after
+  that stop; sibling Predict60 stacks are cleared instead of requiring a second port.
 - Local mode includes a read-only root, 64 MiB temporary filesystem, dropped
   capabilities, no-new-privileges and bounded local logs.
 - Restart and readiness failures report an error without falling back to recreation.
@@ -433,18 +443,21 @@ and order execution require separate checks.
 Run `PYTHONPATH=src/backend:scripts:test/backend python3 -m unittest contests_test` for backend and HTTP checks. In a browser,
 use two disposable accounts and confirm:
 
-1. The terminal uses Hourly contest only. There is no play mode selector, and
-   the API rejects new practice predictions.
-2. A 600-credit contest entry leaves 400 across all instruments and intervals.
-   Settled payouts refill the balance and can be reused that hour. MAX reflects
-   the balance and 1,000-credit per-prediction cap; overspending through the API is rejected.
-3. The portfolio displays contest history and the current hourly balance.
-4. Closed hourly periods show final winners only after all entries
+1. The terminal uses contests only. There is no play mode selector, and the API
+   rejects new practice predictions.
+2. Signup shows C$ 10,000. A first 600-credit contest entry leaves 19,400 after
+   the hourly unlock. Settled payouts refill the shared daily balance. MAX
+   reflects available balance (including a pending hourly unlock before the first
+   play of the hour); overspending through the API is rejected.
+3. The portfolio displays contest history and the current daily balance.
+4. Closed hourly and daily periods show final winners only after all entries
    settle; ties retain equal rank. Old practice predictions never appear.
-5. At the hour boundary, each player receives 1,000 fresh credits and a zero tally,
-   even if prior settlements are pending. Late payouts update only their original
-   hour. Final first-place results display the Winner trophy in Last hour.
-   Verify Last hour, older history pages, and a GMT date/hour lookup.
+5. At 00:00 GMT a player who predicted on the prior GMT day receives a fresh
+   10,000 daily grant; a skipped day forfeits that grant while hourly unlocks
+   still work. Playing again in a later hour unlocks that hour's 10,000 even after
+   skipped hours. Late payouts return to the shared daily pool. Final first-place
+   results display the Winner trophy in Last hour. Verify Last hour, daily winners,
+   older history pages, and a GMT date/hour lookup.
 6. Sponsor configuration renders a labeled HTTPS link. With no configuration or
    a failed sponsor request, the game remains usable and no banner is inserted.
 7. Only the signed-in user's prize records appear. Funding references, delivery

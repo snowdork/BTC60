@@ -3,8 +3,19 @@ import os
 import time
 from urllib.parse import urlsplit
 
-HOURLY_CREDITS = 1000
-RULE_VERSION = 'hourly-independent-reset-v4'
+DAILY_CREDITS = 10000
+HOURLY_CREDITS = 10000
+RULE_VERSION = 'daily-10k-hourly-refill-v7'
+
+
+def day_start(seconds):
+    """Align a Unix timestamp to the enclosing GMT day."""
+    return int(seconds) // 86400 * 86400
+
+
+def hour_start(seconds):
+    """Align a Unix timestamp to the enclosing GMT hour."""
+    return int(seconds) // 3600 * 3600
 
 
 def initialize(conn):
@@ -63,7 +74,7 @@ def initialize(conn):
     ''')
 
     # Older installations require daily_id. Preserve their links while allowing
-    # new hourly-only entries; never delete old predictions or results.
+    # nullable daily_id for pre-v5 hourly-only rows; new entries always set both.
     if any(row[1] == 'daily_id' and row[3] for row in conn.execute('PRAGMA table_info(contest_entries)')):
         conn.executescript("""
         BEGIN IMMEDIATE;
@@ -78,13 +89,32 @@ def initialize(conn):
         CREATE INDEX contest_entries_hourly ON contest_entries(hourly_id);
         COMMIT;
         """)
+    # v4 wrote hourly-only rows with daily_id NULL. Attach each to its GMT day so
+    # wallet math and daily standings count pre-upgrade spend on the cutover day.
+    _backfill_daily_ids(conn)
+
+
+def _backfill_daily_ids(conn):
+    """Link pre-v5 hourly-only contest entries to their GMT-day contest."""
+    rows = conn.execute("""
+      SELECT e.prediction_id, h.starts_at
+      FROM contest_entries e
+      JOIN contests h ON h.id=e.hourly_id
+      WHERE e.daily_id IS NULL AND h.kind='hourly'
+      """).fetchall()
+    if not rows:
+        return
+    for prediction_id, hour_start_at in rows:
+        daily = ensure_period(conn, 'daily', day_start(hour_start_at))
+        conn.execute('UPDATE contest_entries SET daily_id=? WHERE prediction_id=? AND daily_id IS NULL',
+                     (daily['id'], prediction_id))
 
 
 def ensure_period(conn, kind, starts_at):
     """Create or find an aligned UTC period and return its row."""
-    duration = 3600 if kind == 'hourly' else 0
+    duration = 3600 if kind == 'hourly' else 86400 if kind == 'daily' else 0
     if not duration or starts_at % duration:
-        raise ValueError('Choose an aligned GMT hourly start; daily contests are disabled.')
+        raise ValueError('Choose an aligned GMT hourly or daily start.')
     existing = conn.execute('SELECT * FROM contests WHERE kind=? AND starts_at=?', (kind, starts_at)).fetchone()
     if existing is not None:
         return existing
@@ -93,17 +123,128 @@ def ensure_period(conn, kind, starts_at):
     return conn.execute('SELECT * FROM contests WHERE kind=? AND starts_at=?', (kind, starts_at)).fetchone()
 
 
+def _day_totals(conn, user_id, day):
+    """Sum spent, returned, net, and pending for the caller's GMT-day entries."""
+    return conn.execute("""SELECT COALESCE(SUM(p.cost_cents),0) AS spent,
+      COALESCE(SUM(s.payout_cents),0) AS returned,
+      COALESCE(SUM(CASE WHEN s.prediction_id IS NOT NULL THEN s.payout_cents-p.cost_cents ELSE 0 END),0) AS net,
+      COALESCE(SUM(CASE WHEN s.prediction_id IS NULL THEN 1 ELSE 0 END),0) AS pending
+      FROM contest_entries e JOIN contests d ON d.id=e.daily_id
+      JOIN predictions p ON p.id=e.prediction_id LEFT JOIN settlements s ON s.prediction_id=p.id
+      WHERE d.kind='daily' AND d.starts_at=? AND p.user_id=?""", (day, user_id)).fetchone()
+
+
+def _hour_totals(conn, user_id, hour):
+    """Sum spent and returned for one GMT hour's contest entries."""
+    return conn.execute("""SELECT COALESCE(SUM(p.cost_cents),0) AS spent,
+      COALESCE(SUM(s.payout_cents),0) AS returned
+      FROM contest_entries e JOIN contests h ON h.id=e.hourly_id
+      JOIN predictions p ON p.id=e.prediction_id LEFT JOIN settlements s ON s.prediction_id=p.id
+      WHERE h.kind='hourly' AND h.starts_at=? AND p.user_id=?""", (hour, user_id)).fetchone()
+
+
+def _hour_had_activity(conn, user_id, hour):
+    """True when the user placed at least one contest prediction in the GMT hour."""
+    return conn.execute("""SELECT 1 FROM contest_entries e
+      JOIN contests h ON h.id=e.hourly_id
+      JOIN predictions p ON p.id=e.prediction_id
+      WHERE h.kind='hourly' AND h.starts_at=? AND p.user_id=? LIMIT 1""",
+                        (hour, user_id)).fetchone() is not None
+
+
+def _played_hours(conn, user_id, day):
+    """Return GMT hours today where the user already placed at least one prediction."""
+    rows = conn.execute("""SELECT DISTINCT h.starts_at AS hour
+      FROM contest_entries e JOIN contests d ON d.id=e.daily_id
+      JOIN contests h ON h.id=e.hourly_id
+      JOIN predictions p ON p.id=e.prediction_id
+      WHERE d.kind='daily' AND d.starts_at=? AND p.user_id=?""", (day, user_id)).fetchall()
+    return {row['hour'] for row in rows}
+
+
+def _day_had_activity(conn, user_id, day):
+    """True when the user placed at least one contest prediction in the GMT day."""
+    return conn.execute("""SELECT 1 FROM contest_entries e
+      JOIN contests d ON d.id=e.daily_id
+      JOIN predictions p ON p.id=e.prediction_id
+      WHERE d.kind='daily' AND d.starts_at=? AND p.user_id=? LIMIT 1""",
+                        (day, user_id)).fetchone() is not None
+
+
+def _signup_day(conn, user_id):
+    """GMT day that contains the account's created_at timestamp."""
+    row = conn.execute('SELECT created_at FROM users WHERE id=?', (user_id,)).fetchone()
+    return day_start(row['created_at']) if row is not None else None
+
+
+def _daily_bonus_eligible(conn, user_id, day):
+    """Daily 10k requires signup-day bootstrap or contest activity on the prior GMT day."""
+    if _signup_day(conn, user_id) == day:
+        return True
+    return _day_had_activity(conn, user_id, day - 86400)
+
+
+def _wallet_state(conn, user_id, day, hour, unlock_hour=None):
+    """Simulate daily bonus + per-hour 10k refills through ``hour``.
+
+    Daily 10k applies once when eligible. Each GMT hour may add at most 10k when
+    the balance is 0 at that hour's start and the prior hour had a prediction.
+    ``unlock_hour`` also awards the current hour's 10k before a first prediction
+    after a skip (re-entry when broke with no prior-hour activity).
+    """
+    daily_eligible = _daily_bonus_eligible(conn, user_id, day)
+    daily_cents = DAILY_CREDITS * 100 if daily_eligible else 0
+    hourly_cents = HOURLY_CREDITS * 100
+    remaining = daily_cents
+    grant_cents = daily_cents
+    awarded = []
+    cursor = day
+    while cursor <= hour:
+        top_up = False
+        if remaining == 0 and _hour_had_activity(conn, user_id, cursor - 3600):
+            top_up = True
+        elif remaining == 0 and unlock_hour == cursor:
+            top_up = True
+        if top_up:
+            remaining += hourly_cents
+            grant_cents += hourly_cents
+            awarded.append(cursor)
+        totals = _hour_totals(conn, user_id, cursor)
+        remaining = remaining - totals['spent'] + totals['returned']
+        cursor += 3600
+    return {
+        'daily_eligible': daily_eligible,
+        'daily_cents': daily_cents,
+        'grant_cents': grant_cents,
+        'remaining_cents': max(0, remaining),
+        'awarded_hours': awarded,
+        'hour_granted': hour in awarded,
+        'hour_bonus_pending': remaining <= 0 and hour not in awarded,
+    }
+
+
 def enter(conn, prediction_id, user_id, coin, starts_at, ends_at, cost_cents):
-    """Reserve credits from the hourly balance inside the prediction transaction."""
+    """Reserve credits under daily bonus + max 10k hourly refill rules.
+
+    Daily 10k: signup day, or prior GMT day had contest activity.
+    Hourly 10k (max one per hour): auto at hour start when balance is 0 and the
+    prior hour had a prediction; otherwise the first prediction after a skip can
+    unlock the current hour's 10k before the debit when broke.
+    """
     hour = (ends_at - 1) // 3600 * 3600
+    day = day_start(hour)
     if not hour <= starts_at < ends_at <= hour + 3600:
         raise ValueError('Contest predictions must fit within one GMT hour.')
+    if day_start(starts_at) != day:
+        raise ValueError('Contest predictions must fit within one GMT day.')
+    daily = ensure_period(conn, 'daily', day)
     hourly = ensure_period(conn, 'hourly', hour)
-    if hourly['finalized_at'] is not None:
+    if daily['finalized_at'] is not None or hourly['finalized_at'] is not None:
         raise ValueError('This contest is finalized.')
-    if cost_cents > wallet(conn, user_id, hour)['remaining_cents']:
-        raise ValueError('Hourly contest balance exhausted. Wait for segment winnings or the next hourly reset.')
-    conn.execute('INSERT INTO contest_entries VALUES(?,?,?)', (prediction_id, None, hourly['id']))
+    state = _wallet_state(conn, user_id, day, hour, unlock_hour=hour)
+    if cost_cents > state['remaining_cents']:
+        raise ValueError('Contest balance exhausted. Wait for settled winnings, the next hourly refill, or earn tomorrow\'s daily grant by playing today.')
+    conn.execute('INSERT INTO contest_entries VALUES(?,?,?)', (prediction_id, daily['id'], hourly['id']))
 
 
 def standings(conn, contest):
@@ -127,20 +268,21 @@ def standings(conn, contest):
 
 
 def ready_to_finalize(conn, now=None):
-    """Find a closed hourly contest with no pending entries without taking SQLite's writer lock."""
+    """Find a closed hourly or daily contest with no pending entries without taking SQLite's writer lock."""
     now = int(time.time()) if now is None else now
     return conn.execute("""SELECT 1 FROM contests c
-      WHERE c.kind='hourly' AND c.ends_at<=? AND c.finalized_at IS NULL
+      WHERE c.kind IN ('hourly','daily') AND c.ends_at<=? AND c.finalized_at IS NULL
       AND NOT EXISTS (
         SELECT 1 FROM contest_entries e LEFT JOIN settlements s ON s.prediction_id=e.prediction_id
-        WHERE e.hourly_id=c.id AND s.prediction_id IS NULL)
+        WHERE ((c.kind='hourly' AND e.hourly_id=c.id) OR (c.kind='daily' AND e.daily_id=c.id))
+          AND s.prediction_id IS NULL)
       LIMIT 1""", (now,)).fetchone() is not None
 
 
 def finalize(conn, now=None):
     """Snapshot closed, fully settled contests and allocate reserved pools once."""
     now = int(time.time()) if now is None else now
-    for contest in conn.execute("SELECT * FROM contests WHERE kind='hourly' AND ends_at<=? AND finalized_at IS NULL ORDER BY ends_at,id", (now,)).fetchall():
+    for contest in conn.execute("SELECT * FROM contests WHERE kind IN ('hourly','daily') AND ends_at<=? AND finalized_at IS NULL ORDER BY ends_at,id", (now,)).fetchall():
         rows = standings(conn, contest)
         if any(row['pending'] for row in rows):
             continue  # Missing benchmarks leave rankings provisional, even across restarts.
@@ -164,28 +306,48 @@ def finalize(conn, now=None):
 
 
 def wallet(conn, user_id, now=None):
-    """Return this hour's spendable credits, independent of prior settlements."""
+    """Return spendable credits under daily bonus + hourly refill rules.
+
+    Daily 10k requires signup day or prior-GMT-day activity. At most 10k per hour:
+    auto-granted at hour start when balance is 0 after a prediction last hour.
+    hourBonusPending means a first prediction now would unlock this hour's 10k
+    while broke after a skip.
+    """
     now = int(time.time()) if now is None else now
-    hour = now // 3600 * 3600
-    totals = conn.execute("""SELECT COALESCE(SUM(p.cost_cents),0) AS spent,
-      COALESCE(SUM(s.payout_cents),0) AS returned,
-      COALESCE(SUM(CASE WHEN s.prediction_id IS NOT NULL THEN s.payout_cents-p.cost_cents ELSE 0 END),0) AS net,
-      COALESCE(SUM(CASE WHEN s.prediction_id IS NULL THEN 1 ELSE 0 END),0) AS pending
-      FROM contest_entries e JOIN contests c ON c.id=e.hourly_id
-      JOIN predictions p ON p.id=e.prediction_id LEFT JOIN settlements s ON s.prediction_id=p.id
-      WHERE c.starts_at=? AND p.user_id=?""", (hour, user_id)).fetchone()
-    return {'hourlyCredits': HOURLY_CREDITS,
-            'remaining_cents': max(0, HOURLY_CREDITS * 100 - totals['spent'] + totals['returned']),
-            'spent_cents': totals['spent'], 'net_cents': totals['net'], 'pending': totals['pending'],
-            'starts_at': hour, 'resets_at': hour + 3600,
-            'reset_pending': False,
-            'awaiting_hour': None}
+    hour = hour_start(now)
+    day = day_start(hour)
+    totals = _day_totals(conn, user_id, day)
+    played = sorted(_played_hours(conn, user_id, day))
+    state = _wallet_state(conn, user_id, day, hour)
+    pending = state['hour_bonus_pending']
+    return {
+        'dailyCredits': DAILY_CREDITS,
+        'hourlyCredits': HOURLY_CREDITS,
+        'dailyBonusEligible': state['daily_eligible'],
+        'dailyBonusCredits': DAILY_CREDITS if state['daily_eligible'] else 0,
+        'playedHours': len(played),
+        'playedHourStarts': played,
+        'hourGranted': state['hour_granted'],
+        'hourBonusPending': pending,
+        'hourBonusCredits': HOURLY_CREDITS if pending else 0,
+        'grant_cents': state['grant_cents'],
+        'remaining_cents': state['remaining_cents'],
+        'spent_cents': totals['spent'],
+        'net_cents': totals['net'],
+        'pending': totals['pending'],
+        'starts_at': hour,
+        'day_starts_at': day,
+        'resets_at': day + 86400,
+        'hour_resets_at': hour + 3600,
+        'reset_pending': False,
+        'awaiting_hour': None,
+    }
 
 
 def last_hour_score(conn, user_id, now=None):
     """Return the caller's previous GMT hour tally without loading the leaderboard."""
     now = int(time.time()) if now is None else now
-    start = now // 3600 * 3600 - 3600
+    start = hour_start(now) - 3600
     period = conn.execute("SELECT id,finalized_at FROM contests WHERE kind='hourly' AND starts_at=?", (start,)).fetchone()
     result = {'starts_at': start, 'ends_at': start + 3600, 'score_cents': 0,
               'predictions': 0, 'pending': 0, 'rank': None, 'state': 'no_entries'}
@@ -201,6 +363,30 @@ def last_hour_score(conn, user_id, now=None):
       COALESCE(SUM(CASE WHEN s.prediction_id IS NULL THEN 0 ELSE s.payout_cents-p.cost_cents END),0) AS score_cents
       FROM contest_entries e JOIN predictions p ON p.id=e.prediction_id
       LEFT JOIN settlements s ON s.prediction_id=p.id WHERE e.hourly_id=? AND p.user_id=?''', (period['id'], user_id)).fetchone()
+    if row['predictions']:
+        result.update(dict(row), state='awaiting_settlement')
+    return result
+
+
+def last_day_score(conn, user_id, now=None):
+    """Return the caller's previous GMT day tally for winner declaration displays."""
+    now = int(time.time()) if now is None else now
+    start = day_start(now) - 86400
+    period = conn.execute("SELECT id,finalized_at FROM contests WHERE kind='daily' AND starts_at=?", (start,)).fetchone()
+    result = {'starts_at': start, 'ends_at': start + 86400, 'score_cents': 0,
+              'predictions': 0, 'pending': 0, 'rank': None, 'state': 'no_entries'}
+    if period is None:
+        return result
+    if period['finalized_at'] is not None:
+        row = conn.execute('SELECT score_cents,predictions,rank FROM contest_results WHERE contest_id=? AND user_id=?', (period['id'], user_id)).fetchone()
+        if row:
+            result.update(dict(row), state='final')
+        return result
+    row = conn.execute('''SELECT COUNT(*) AS predictions,
+      COALESCE(SUM(CASE WHEN s.prediction_id IS NULL THEN 1 ELSE 0 END),0) AS pending,
+      COALESCE(SUM(CASE WHEN s.prediction_id IS NULL THEN 0 ELSE s.payout_cents-p.cost_cents END),0) AS score_cents
+      FROM contest_entries e JOIN predictions p ON p.id=e.prediction_id
+      LEFT JOIN settlements s ON s.prediction_id=p.id WHERE e.daily_id=? AND p.user_id=?''', (period['id'], user_id)).fetchone()
     if row['predictions']:
         result.update(dict(row), state='awaiting_settlement')
     return result
@@ -229,15 +415,30 @@ def dashboard_standings(conn, contest, user_id):
             'mine': mine, 'participants': totals['participants']}
 
 
-def dashboard(conn, user_id, now=None, before=None):
+def _decorate(conn, period, user_id, now, pools):
+    """Attach standings, state, and public prize pools to a contest row."""
+    entry = dict(period)
+    entry['state'] = 'final' if period['finalized_at'] is not None else 'upcoming' if period['starts_at'] > now else 'open' if period['ends_at'] > now else 'awaiting_settlement'
+    entry.update(dashboard_standings(conn, period, user_id))
+    entry['prizes'] = pools.get(period['id'], [])
+    return entry
+
+
+def dashboard(conn, user_id, now=None, before=None, kind='hourly'):
     """Return current/recent contests, the caller's awards, and public prize descriptions."""
     now = int(time.time()) if now is None else now
-    ensure_period(conn, 'hourly', now // 3600 * 3600)
+    if kind not in ('hourly', 'daily'):
+        raise ValueError('Choose hourly or daily contests.')
+    ensure_period(conn, 'hourly', hour_start(now))
+    ensure_period(conn, 'daily', day_start(now))
+    step = 3600 if kind == 'hourly' else 86400
+    limit = 24 if kind == 'hourly' else 14
     boundary = now + 1 if before is None else min(before, now + 1)
-    periods = conn.execute("SELECT * FROM contests WHERE kind='hourly' AND starts_at<? ORDER BY starts_at DESC LIMIT 25", (boundary,)).fetchall()
-    next_before = periods[23]['starts_at'] if len(periods) > 24 else None
-    periods = periods[:24]
-    upcoming = conn.execute("SELECT * FROM contests WHERE kind='hourly' AND starts_at>? AND EXISTS(SELECT 1 FROM contest_prize_plans p WHERE p.contest_id=contests.id AND p.kind='gift_card') ORDER BY starts_at LIMIT 10", (now,)).fetchall()
+    periods = conn.execute("SELECT * FROM contests WHERE kind=? AND starts_at<? ORDER BY starts_at DESC LIMIT ?",
+                           (kind, boundary, limit + 1)).fetchall()
+    next_before = periods[limit - 1]['starts_at'] if len(periods) > limit else None
+    periods = periods[:limit]
+    upcoming = conn.execute("SELECT * FROM contests WHERE kind=? AND starts_at>? AND EXISTS(SELECT 1 FROM contest_prize_plans p WHERE p.contest_id=contests.id AND p.kind='gift_card') ORDER BY starts_at LIMIT 10", (kind, now)).fetchall()
     selected = [*periods, *(upcoming if before is None else [])]
     pools = {}
     if selected:
@@ -245,18 +446,21 @@ def dashboard(conn, user_id, now=None, before=None):
         for row in conn.execute(f"SELECT contest_id,kind,amount,description FROM contest_prize_plans WHERE kind='gift_card' AND contest_id IN ({placeholders})", [p['id'] for p in selected]):
             pool = dict(row)
             pools.setdefault(pool.pop('contest_id'), []).append(pool)
-    result = []
-    for period in selected:
-        entry = dict(period)
-        entry['state'] = 'final' if period['finalized_at'] is not None else 'upcoming' if period['starts_at'] > now else 'open' if period['ends_at'] > now else 'awaiting_settlement'
-        entry.update(dashboard_standings(conn, period, user_id))
-        entry['prizes'] = pools.get(period['id'], [])
-        result.append(entry)
+    result = [_decorate(conn, period, user_id, now, pools) for period in selected]
     prizes = [dict(row) for row in conn.execute("SELECT id,contest_id,kind,amount,description,status,updated_at FROM contest_prizes WHERE user_id=? AND kind='gift_card' ORDER BY id DESC", (user_id,))]
+    day = day_start(now)
+    daily_period = conn.execute("SELECT * FROM contests WHERE kind='daily' AND starts_at=?", (day,)).fetchone()
+    daily_view = _decorate(conn, daily_period, user_id, now, pools) if daily_period is not None else None
     return {'contests': result, 'wallet': wallet(conn, user_id, now), 'prizes': prizes,
-            'next_before': next_before,
-            'rules': {'version': RULE_VERSION, 'hourlyCredits': HOURLY_CREDITS,
-                      'timezone': 'GMT', 'hourlyClose': 'HH:00', 'scoring': 'settled net credits', 'ties': 'shared rank'}}
+            'next_before': next_before, 'kind': kind,
+            'daily': daily_view,
+            'lastDay': last_day_score(conn, user_id, now),
+            'rules': {'version': RULE_VERSION, 'dailyCredits': DAILY_CREDITS, 'hourlyCredits': HOURLY_CREDITS,
+                      'timezone': 'GMT', 'dailyClose': '00:00', 'hourlyClose': 'HH:00',
+                      'scoring': 'settled net credits', 'ties': 'shared rank',
+                      'dailyGrant': 'signup day, or prior GMT day had at least one contest prediction',
+                      'hourlyGrant': 'max 10k per hour; auto at hour start when balance is 0 after a prior-hour prediction; first prediction after a skip unlocks while broke',
+                      'stakeLimit': None}}
 
 
 def reserve_prize(conn, kind, starts_at, prize_kind, amount, description, reference, now=None):
@@ -264,6 +468,8 @@ def reserve_prize(conn, kind, starts_at, prize_kind, amount, description, refere
     now = int(time.time()) if now is None else now
     if starts_at <= now or prize_kind != 'gift_card' or type(amount) is not int or amount <= 0:
         raise ValueError('Reserve a positive prize pool for a future contest.')
+    if kind not in ('hourly', 'daily'):
+        raise ValueError('Choose an hourly or daily contest.')
     if not description.strip() or not reference.strip() or len(description) > 300 or len(reference) > 300:
         raise ValueError('Provide a description and private funding reference, at most 300 characters each.')
     contest = ensure_period(conn, kind, starts_at)

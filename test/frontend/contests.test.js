@@ -8,7 +8,7 @@ function setup(){
  function node(){return {value:'',children:[],handlers:{},disabled:false,focus(){this.focused=true;},setAttribute(key,value){this[key]=value;},append(...items){this.children.push(...items);if(!this.value&&items[0]?.value)this.value=items[0].value;},replaceChildren(...items){this.children=[];this.value='';this.append(...items);},addEventListener(event,fn){this.handlers[event]=fn;}};}
  const get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};
  const period=(start,id,state='final')=>({id,starts_at:start,ends_at:start+3600,state,participants:1,prizes:[],mine:{rank:1,score_cents:-5000,pending:0},winners:state==='final'?[{name:'<Player>',score_cents:-5000}]:[],leaders:[{rank:1,name:'<Player>',score_cents:-5000,predictions:1,pending:0}]});
- const data={wallet:{remaining_cents:100000,net_cents:0,resets_at:hour+3600,starts_at:hour,reset_pending:false},contests:[period(hour,3,'open'),period(hour-3600,2),period(hour-7200,1)],prizes:[],next_before:hour-7200};
+ const data={wallet:{remaining_cents:1000000,net_cents:0,resets_at:hour-hour%86400+86400,starts_at:hour,day_starts_at:hour-hour%86400,dailyCredits:10000,hourlyCredits:10000,dailyBonusEligible:true,dailyBonusCredits:10000,playedHours:0,hourBonusPending:true,hourBonusCredits:10000,reset_pending:false},daily:{id:99,starts_at:hour-hour%86400,ends_at:hour-hour%86400+86400,state:'open',participants:0,prizes:[],mine:null,winners:[],leaders:[]},contests:[period(hour,3,'open'),period(hour-3600,2),period(hour-7200,1)],prizes:[],next_before:hour-7200};
  const context={document:{hidden:false,getElementById:get,createElement:node,addEventListener(){}},window:{Predict60Account:{user:{}},addEventListener(){}},setInterval(){},Date:class extends Date{static now(){return hour*1000+60000;}},fetch:async url=>{requests.push(url);return {ok:true,json:async()=>data};}};
  vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../../src/frontend/contests.js'),'utf8'),context);
  return {get,data,requests,flush:()=>new Promise(resolve=>setImmediate(resolve))};
@@ -26,10 +26,12 @@ test('older history uses the server cursor and the hour selector selects a resul
  s.get('contest-period').handlers.change();
  assert.equal(s.get('contest-period').value,'2');
 });
-test('new hour credits remain available while the previous winner awaits settlement',async()=>{
+test('daily grant remains available while the previous winner awaits settlement',async()=>{
  const s=setup();s.data.contests[1].state='awaiting_settlement';await s.flush();
- assert.equal(s.get('contest-wallet').textContent,'1,000.00 credits');
- assert.match(s.get('contest-reset-note').textContent,/Every player starts each new GMT hour with 1,000 credits/);
+ assert.equal(s.get('contest-wallet').textContent,'20,000.00 credits');
+ assert.match(s.get('contest-reset-note').textContent,/Today's daily grant is 10,000.00 credits/);
+ assert.match(s.get('contest-reset-note').textContent,/Place a prediction this hour to unlock/);
+ assert.match(s.get('contest-reset-note').textContent,/Skipping hours is fine/);
  assert.equal(s.get('contest-winner').textContent,'Winner declared after all hourly predictions settle.');
 });
 test('lookup with no recorded hour clears stale results',async()=>{

@@ -14,7 +14,7 @@ Predict60 is a buildless web app for exploring hourly direction predictions with
 - **Interval and Hour views:** Interval opens by default with one 5-, 15-, 30-, or 60-minute play. Hour shows all duration tiers. Use the title-bar view controls or double-click a card to switch views; single-click segment and duration selections stay in the current view.
 - **Readable interval cards:** UTC time, starting/live or closing prices, actual movement, model estimates, and saved execution terms stay together. Missing values use placeholders; confirmed results have a green/red outcome arrow.
 - **Top HUD:** pinned player name (ten displayed characters), C$ game-coin balance, local/UTC clocks, Interval/Hour controls, theme switch and account menu. Compact screens wrap the controls across rows. Larger coin icons replace repeated ticker labels.
-- **Live market context:** Hour shows the selected coin, USD price and hourly movement above the graph. Interval shows the selected duration clock, coin icon and UTC range together with its prices and prediction controls. Green/red minute candles and matching trend arrows retain gaps for missing data.
+- **Live market context:** Hour overlays the selected coin, USD price and hourly movement on the chart. Interval shows the selected duration clock, coin icon and UTC range together with its prices and prediction controls. Green/red minute candles and matching trend arrows retain gaps for missing data.
 - **Points predictions:** choose Up or Down, set a budget, and review fractional shares, cost, possible return, and potential profit. Segment percentages estimate outcomes; the ticket shows the contract quote and execution terms.
 - **Live confirmation:** review follows the market; the server executes at its current model price within your budget. Final quantity and return can differ from review.
 - **Persistent accounts:** signup/login, password changes, 1,000 hourly contest credits, saved predictions, and automatic settlement backed by SQLite.
@@ -52,12 +52,15 @@ BTC · ETH · SOL · XRP · DOGE · ADA · LTC · LINK · AVAX · SUI. This is a
 
 ### Prediction rules
 
-Prediction budgets are limited to **1–1,000 credits** per submission, enforced by
-the server and browser. Credits are game points; market prices remain USD.
-Hourly contests start with 1,000 credits per user. Settled winnings can be reused during
-the hour; the final score is ending credits minus 1,000, with a live net gain/loss tally
-and final winners. Daily contests are disabled. Every player starts each GMT hour with a fresh 1,000 credits. Prior winners are
-finalized after all segments settle; missing benchmarks delay results, not the reset.
+Prediction budgets have no fixed per-order cap beyond your available balance.
+Credits are game points; market prices remain USD. Signup day starts with
+**10,000 credits**. After that, the **10,000-credit daily grant** requires at
+least one contest prediction on the **prior GMT day**—skip a day and the next
+day’s daily bonus is withheld (hourly unlocks still work). The first prediction
+in a GMT hour unlocks another **10,000 credits** for that hour. Settled winnings
+can be reused the same day. Unused credits do not carry past **00:00 GMT**.
+Hourly and daily winners are declared after all entries for that period settle;
+missing benchmarks delay results, not the next day’s reset.
 Open **Contests & winners** to play or inspect results. Sponsor and prize setup is
 documented in [contest operations](doc/CONTEST_OPERATIONS.md);
 [revenue research](doc/CONTEST_REVENUE_PLAN.md) covers provider options.
@@ -110,10 +113,11 @@ Repeat the last command after code or environment edits. `--recreate` builds
 first, replaces `p60-local`, preserves `p60-local-data`, and checks readiness at
 http://localhost:8085. Omit `--recreate` to restart the existing container with
 its current image and configuration. A missing container requires `--recreate`.
-Signup requires no organizer code by default; see [registration policy](deploy/SETUP.md). If port
-8085 is already used by the VPS stack, set `P60_PORT=18085` in `.env.local`
-and open `http://localhost:18085` instead. The VPS `.env` configuration does not
-provide the local signup code.
+Signup requires no organizer code by default; see [registration policy](deploy/SETUP.md).
+Local and VPS both default to port **8085**. Before starting, `restart-docker.sh`
+stops every Predict60 Docker container (`p60-local` and Compose projects `p60` /
+`p60-local`) so only one deployment owns that port; volumes are preserved.
+The VPS `.env` configuration does not provide the local signup code.
 
 Requires Docker Engine and the Docker Compose plugin. From the project root:
 

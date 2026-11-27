@@ -368,8 +368,9 @@
     const opening=candleIndex().get(hour-60000)?.[4];
     const change=(historical||model.spotStatus==='ready')&&Number.isFinite(lastPrice)&&Number.isFinite(opening)&&opening>0?lastPrice-opening:null;
     const sign=change<0?'−':'+';
-    $('btc-change').textContent=change===null?(model.spotStatus==='unavailable'?'Retrying price feed…':'Waiting for price data'):`${sign}${money(Math.abs(change))} (${sign}${hourlyPercent.format(Math.abs(change)/opening*100)}%) ${historical?'that hour':'this hour'}`;
+    $('btc-change').textContent=change===null?(model.spotStatus==='unavailable'?'Retrying…':'—'):`${sign}${hourlyPercent.format(Math.abs(change)/opening*100)}%`;
     $('btc-change').style.color=change!==null&&change<0?'var(--red)':'var(--green)';
+    $('btc-change').style.fontWeight=change===null?'':'700';
     if(!hasPoints){$('btc-line').removeAttribute('d');$('btc-area').removeAttribute('d');$('btc-tip').setAttribute('visibility','hidden');return;}
     if(minutePlot){
       $('btc-line').setAttribute('d',minutePlot.line);$('btc-area').removeAttribute('d');
@@ -426,14 +427,11 @@
   /** Switch instrument, persist its category preference, and reset feed/history state. */ function selectCoin(symbol){
     coin=window.PredictCoins.getCoin(symbol);model.coin=coin;
     document.querySelectorAll('[data-coin]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.coin===coin.symbol)));
-    for(const id of ['spot-coin-icon','price-coin-icon']){
-      const icon=$(id);icon.hidden=!coin.icon;
-      icon.onerror=/** Hide an unavailable coin icon and reveal the Hour identity fallback. */ ()=>{icon.hidden=true;if(id==='price-coin-icon')$('price-coin-fallback').hidden=false;};
-      if(coin.icon)icon.src=coin.icon;
-      icon.alt=`${coin.name} logo`;
-    }
-    $('price-coin-fallback').hidden=!!coin.icon;
-    $('price-coin-fallback').textContent=coin.symbol;
+    const icon=$('spot-coin-icon');
+    icon.hidden=!coin.icon;
+    icon.onerror=/** Hide an unavailable coin icon used inside the Hour graph. */ ()=>{icon.hidden=true;};
+    if(coin.icon)icon.src=coin.icon;
+    icon.alt=`${coin.name} logo`;
     $('coin-name').textContent=coin.name.toUpperCase();
     $('market-pair-label').textContent=`${coin.symbol} / USD · PREDICTION MARKETS`;
     $('chart-title').textContent=`${coin.name} hourly price`;

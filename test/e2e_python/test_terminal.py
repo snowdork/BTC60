@@ -37,7 +37,7 @@ def test_terminal_opens_interval_view_with_catalog_player_balance_and_clocks(ter
     expect(page.get_by_role('group', name='Choose Crypto instrument').get_by_role('button')).to_have_count(10)
     expect(page.locator('#account-name')).to_have_text(ACCOUNT['name'][:10])
     expect(page.locator('#account-name')).to_have_attribute('title', ACCOUNT['name'])
-    expect(page.locator('#balance')).to_have_text('C$ 1,000.00')
+    expect(page.locator('#balance')).to_have_text('C$ 10,000.00')
     expect(page.locator('#workspace-clock')).to_have_text('12:17:30 UTC')
     expect(page.get_by_label('Local time', exact=True)).to_contain_text('05:17:30')
     expect(page.locator('#play-timeframe')).to_have_text('12:15 – 12:30 UTC')

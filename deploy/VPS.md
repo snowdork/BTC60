@@ -14,14 +14,18 @@ unique addresses; separate public IP addresses are unnecessary.
 
 ## Configure and start the applications
 
-In BTC60, copy `deploy/docker.env.example` to `.env` only on first setup.
-Keep `P60_PORT=8085` and `P60_DOMAIN=predict60.com`. Follow
+In BTC60, prefer guided setup (`bash scripts/setup-vps.sh`) or copy
+`deploy/docker.env.example` to `.env` only on first setup.
+Keep `P60_PORT=8085` and `P60_DOMAIN=predict60.com`. Local testing uses the same
+default port; `restart-docker.sh` stops every Predict60 container before starting
+the selected deployment so only one owns 8085. Follow
 [Docker operation](DOCKER.md) for database import and backup before startup.
 
 ```bash
-bash deploy/start-docker.sh
+bash scripts/setup-vps.sh --check
+sudo bash deploy/start-docker.sh
 # Later source updates:
-bash scripts/restart-docker.sh --recreate
+sudo bash scripts/restart-docker.sh --recreate
 curl --fail http://127.0.0.1:8085/healthz
 ```
 

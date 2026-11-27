@@ -3,7 +3,7 @@
  */
 (() => {
   'use strict';
-  const {markets,quote,outcome,initialBalance,maxPredictionCredits}=window.PredictModel;
+  const {markets,quote,outcome,initialBalance}=window.PredictModel;
   const elements=new Map();
   const /** Find an interface element by its stable DOM identifier. */ $=id=>{if(!elements.has(id))elements.set(id,document.getElementById(id));return elements.get(id);};
   const sideButtons=[...document.querySelectorAll('[data-side]')];
@@ -25,8 +25,10 @@
   const /** Update a DOM text node only when the displayed value changes. */ setText=(element,value)=>{if(element.textContent!==value)element.textContent=value;};
   let market=markets.find(m=>m.id==='15-2'),side=null,review=null,initialMarketChosen=false,submitting=false,budgetMarketKey=null;
   const /** Return the signed-in account balance in credits or the initial preview balance. */ balance=()=>account.user?(account.contestWallet?.remaining_cents||0)/100:initialBalance;
-  /** Limit each prediction by the hourly balance and per-order credit cap. */ function budgetAvailable(){
-    return Math.max(0,Math.min(balance(),maxPredictionCredits));
+  /** Limit each prediction by the spendable contest balance (daily grant plus unlocked hourly grants). */ function budgetAvailable(){
+    const wallet=account.contestWallet;
+    const bonus=account.user&&wallet?.hourBonusPending?Number(wallet.hourBonusCredits)||0:0;
+    return Math.max(0,balance()+bonus);
   }
   /** Show a transient accessible status message to the user. */ function notify(message) {
     $('notification').textContent=message;$('notification').classList.add('visible');
@@ -34,7 +36,7 @@
   }
   /** Read the market model readiness checks used to block invalid order submission. */ function health(){return window.PredictModel.dataStatus(window.PredictModel,market);}
   /** Show insufficient credit state only for a loaded, signed-in open-market ticket. */ function renderCreditState(){
-    const exhausted=account.ready&&!!account.user&&market.status==='open'&&balance()<=0;
+    const exhausted=account.ready&&!!account.user&&market.status==='open'&&budgetAvailable()<=0;
     $('no-credits-banner').hidden=!exhausted;
     return exhausted;
   }
@@ -250,7 +252,7 @@
     $('down-price').textContent=open&&chance?`${(chance.down/100).toFixed(2)} credits`:'—';
     $('contract-price').textContent=q?`at ${(q.cents/100).toFixed(2)} credits each`:'';
     $('contracts').textContent=q?shares(q.contracts):'—';$('cost').textContent=q?money(q.cost):'—';$('return').textContent=q?money(q.payout):'—';$('profit').textContent=q?'+'+money(q.profit):'—';
-    if(open)$('ticket-note').textContent=q?'Bets close 5s before interval end · No real money':(side===null?'Choose Up or Down to review your prediction.':'Enter 1–1,000 credits within your available balance.');
+    if(open)$('ticket-note').textContent=q?'Bets close 5s before interval end · No real money':(side===null?'Choose Up or Down to review your prediction.':'Enter at least 1 credit within your available balance.');
     return q;
   }
   /** Match the prediction panel's clock badge to the selected interval. */
@@ -307,7 +309,7 @@
     const q=currentQuote();
     $('submit-prediction').classList.toggle('bear',side==='down');
     $('submit-prediction').classList.toggle('pick-direction',side===null);
-    $('ticket-note').textContent=!open?(queued?'Select an open market to make a prediction.':Number.isFinite(market.strike)&&Number.isFinite(market.close)?`Settlement: ${outcome(market.strike,market.close)==='up'?'Up':'Down'} at ${price(market.close)}.`:'Waiting for market history.'):!q?(side===null?'Choose Up or Down to review your prediction.':'Enter 1–1,000 credits within your available balance.'):'Bets close 5s before interval end · No real money';
+    $('ticket-note').textContent=!open?(queued?'Select an open market to make a prediction.':Number.isFinite(market.strike)&&Number.isFinite(market.close)?`Settlement: ${outcome(market.strike,market.close)==='up'?'Up':'Down'} at ${price(market.close)}.`:'Waiting for market history.'):!q?(side===null?'Choose Up or Down to review your prediction.':'Enter at least 1 credit within your available balance.'):'Bets close 5s before interval end · No real money';
     $('settlement-description').textContent=!Number.isFinite(market.strike)&&!queued?'Waiting for a benchmark from minute history.':queued?'The starting benchmark is set when this interval opens.':`Up wins if the closing minute-candle close is at least ${price(market.strike)}. An unchanged price resolves Up.${window.PredictModel.coin.feed==='twelvedata'?' Twelve Data oil minute close · USD/barrel.':window.PredictModel.coin.feed==='simulated'?' Simulated oil benchmark · USD/barrel.':''}`;
     $('balance').textContent='C$ '+currency.format(balance());
     renderExecutionState();
@@ -363,8 +365,14 @@
   sideButtons.forEach(button=>button.addEventListener('click',()=>{side=button.dataset.side;sideButtons.forEach(item=>item.classList.remove('direction-hint'));renderTicket();}));
   stakeButtons.forEach(button=>button.addEventListener('click',()=>{$('stake').value=button.dataset.stake==='max'?budgetAvailable().toFixed(2):button.dataset.stake;renderTicket();}));
   $('stake').addEventListener('input',renderTicket);
-  ['rules-open','rules-inline'].forEach(id=>$(id).addEventListener('click',()=>$('rules-dialog').showModal()));
+  ['rules-open','rules-inline'].forEach(id=>$(id).addEventListener('click',()=>{
+    document.querySelector('details.terminal-menu')?.removeAttribute('open');
+    $('rules-dialog').showModal();
+  }));
   document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>$(button.dataset.close).close()));
+  // Escape closes modal dialogs natively; clear review state when the review dialog dismisses.
+  $('review-dialog').addEventListener('cancel',()=>{review=null;});
+  $('review-dialog').addEventListener('close',()=>{if(!submitting)review=null;});
   $('prediction-form').addEventListener('submit',event=>{
     event.preventDefault();if(side===null){highlightDirections();notify('Choose Up or Down to review your prediction.');return;}if(!account.user){location.href='login.html';return;}if(!health().ready){notify(health().reason);return;}const q=currentQuote();if(!q)return;
     review={mode:'contest',requestId:crypto.randomUUID(),startsAt:market.startsAt,endsAt:market.endsAt,coin:window.PredictModel.coin.symbol,marketId:market.id,start:market.start,end:market.end,minutes:market.minutes,strike:market.strike,hour:window.PredictModel.hour,side,budget:Number($('stake').value),...q};

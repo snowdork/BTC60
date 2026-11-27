@@ -23,15 +23,21 @@ linked: sign in to the existing account, then complete the Google-link step.
 Google-only accounts return using Google. Password registration checks email
 format but does not verify mailbox ownership.
 
-Each player receives **1,000 contest credits every GMT hour**, shared across all
-coins and intervals. Accounts and predictions belong to the installation where
-you registered; local and VPS databases are separate. Refreshing or restarting
-the app preserves them when its data volume is retained.
+Signup day starts with **10,000 contest credits**. After that, the daily
+**10,000-credit** grant requires at least one contest prediction on the **prior
+GMT day**—skip a day and the next day's daily bonus is withheld. The first
+prediction in a GMT hour unlocks another **10,000 credits** for that hour
+(hourly unlocks still work after a skipped day). Credits are shared across all
+coins and intervals. Unused credits do not carry past 00:00 GMT. Accounts and
+predictions belong to the installation where you registered; local and VPS
+databases are separate. Refreshing or restarting the app preserves them when its
+data volume is retained.
 
 For a local installation, use the URL printed by
-[local setup](../deploy/SETUP.md#local-testing). The local Docker port is often
-18085 when a VPS profile also exists. Opening exported HTML files alone cannot
-provide accounts, live orders, or settlement.
+[local setup](../deploy/SETUP.md#local-testing) (default
+`http://localhost:8085`). Local and VPS share that default port; starting one
+Docker profile stops the other Predict60 containers first. Opening exported HTML
+files alone cannot provide accounts, live orders, or settlement.
 
 ## Read the terminal
 
@@ -50,8 +56,8 @@ on smaller screens.
 Use **Interval / Hour** in the HUD to choose your view. Choose a coin and
 5-, 15-, 30-, or 60-minute play using the controls within the same pinned HUD.
 In Hour view, the selected coin's icon, USD price and hourly dollar/percentage
-movement are at the graph's top-left. Interval view uses its combined HUD for
-live/closing and starting prices, without a second price pane. The former Current time /
+movement overlay the chart (no separate LIVE SPOT heading). Interval view uses
+its combined HUD for live/closing and starting prices, without a second price pane. The former Current time /
 Prediction cutoff legend below the coin controls has been removed; the graph's
 time and cutoff markers still work. Open **Menu** for history, contests, rules,
 account actions and navigation. The theme button switches light/dark mode.
@@ -141,7 +147,8 @@ history is never replaced with invented observations or settlement values.
 1. Choose an open play with a fresh price and starting benchmark.
 2. Use **Predict** to open its ticket, or tap **Up % / Down %** to preselect a
    direction. These buttons open a review; they do not immediately place an order.
-3. Enter **1–1,000 credits**, within your remaining hourly balance.
+3. Enter at least **1 credit**, within your available balance (daily grant plus
+   any unlocked hourly grants and settled winnings).
 4. Check the side, interval, contract quote, shares, cost, possible return and
    potential profit. The review remains live as the market changes.
 5. Confirm before the final five seconds. Check the saved prediction for its
@@ -174,13 +181,18 @@ worker retries every 30 seconds. Restarting the app retries overdue predictions.
 Use **Refresh settlements** for another check. Missing market data can delay a
 result; it does not turn a pending prediction into a loss.
 
-## Hourly contests
+## Contests
 
-At every GMT hour boundary your hourly allowance resets to 1,000 credits,
-independently of older pending settlements. Late payouts belong to their original
-hour. Contest scores reflect settled net profit/loss; pending entries keep an
-hour provisional. Final winners appear only after all of its entries settle,
-and equal scores share the same rank.
+Signup day starts with 10,000 credits. After that, the daily 10,000-credit grant
+requires at least one contest prediction on the prior GMT day. Place a prediction
+to unlock that hour's 10,000-credit bonus; play again in a later hour to unlock
+that hour too. Skipping hours is fine—your first prediction after a gap still
+earns the hourly bonus. Skipping an entire day forfeits the next day's daily
+grant (hourly unlocks still work). Unused credits do not carry past 00:00 GMT.
+Late payouts return to the shared daily pool. Contest scores reflect settled net
+profit/loss; pending entries keep a period provisional. Hourly and daily winners
+appear only after all of that period's entries settle, and equal scores share the
+same rank.
 
 The terminal's previous-hour summary and contest pages show your standing.
 Any configured gift-card prize remains subject to organizer review; automated

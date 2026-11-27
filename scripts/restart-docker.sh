@@ -47,6 +47,24 @@ stop_host_service() {
   fi
 }
 
+# Free shared host ports by stopping every Predict60 Docker deployment first.
+# Leaves volumes and unrelated containers untouched.
+stop_predict60_containers() {
+  local ids
+  ids=$(
+    {
+      docker ps -q --filter 'name=^/p60-local$'
+      docker ps -q --filter 'label=com.docker.compose.project=p60'
+      docker ps -q --filter 'label=com.docker.compose.project=p60-local'
+    } | awk 'NF' | sort -u
+  )
+  if [[ -n $ids ]]; then
+    echo 'Stopping Predict60 Docker containers...'
+    # shellcheck disable=SC2086
+    docker stop --time 30 $ids
+  fi
+}
+
 # Check the existing app's HTTP endpoint without relying on host port settings.
 wait_for_health() {
   local attempt
@@ -75,7 +93,8 @@ if [[ $local_mode == true ]]; then
       exit 1
     fi
     stop_host_service
-    docker restart --time 30 p60-local
+    stop_predict60_containers
+    docker start p60-local
     if wait_for_health docker exec p60-local; then
       echo 'Local app restarted and healthy. Existing image, environment and port settings retained.'
       exit 0
@@ -100,19 +119,20 @@ if [[ $local_mode == true ]]; then
     echo 'P60_PORT must be a port number from 1 to 65535.' >&2
     exit 1
   fi
-  # Refuse a conflict before stopping anything or replacing the current local app.
-  published_ports=$(docker ps --format '{{.Names}}|{{.Ports}}')
-  while IFS='|' read -r container_name container_ports; do
-    if [[ $container_name != p60-local && $container_ports == *":${local_port}->"* ]]; then
-      echo "Port ${local_port} is already published by ${container_name}. Set a different P60_PORT in .env.local or stop that deployment first." >&2
-      exit 1
-    fi
-  done <<< "$published_ports"
   # Build first so a failed build leaves the existing local app available.
   docker build -t p60:local-dev .
   stop_host_service
+  stop_predict60_containers
+  # After stopping Predict60 stacks, refuse leftover non-Predict60 port holders.
+  published_ports=$(docker ps --format '{{.Names}}|{{.Ports}}')
+  while IFS='|' read -r container_name container_ports; do
+    [[ -n $container_name ]] || continue
+    if [[ $container_ports == *":${local_port}->"* ]]; then
+      echo "Port ${local_port} is already published by ${container_name}. Set a different P60_PORT in .env.local or stop that container first." >&2
+      exit 1
+    fi
+  done <<< "$published_ports"
   if docker container inspect p60-local >/dev/null 2>&1; then
-    docker stop p60-local
     docker rm p60-local
   fi
   docker run -d \
@@ -164,6 +184,7 @@ if [[ $recreate == true ]]; then
   fi
 
   stop_host_service
+  stop_predict60_containers
 
   echo 'Recreating the app behind the shared VPS proxy...'
   if ! "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 app; then
@@ -178,8 +199,9 @@ else
     exit 1
   fi
   stop_host_service
+  stop_predict60_containers
   echo 'Restarting the existing app container...'
-  "${compose[@]}" restart --timeout 30 app
+  "${compose[@]}" start app
   if ! wait_for_health "${compose[@]}" exec -T app; then
     "${compose[@]}" ps -a >&2
     echo 'App did not become ready. Inspect: sudo docker compose logs --tail=100 app' >&2

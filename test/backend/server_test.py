@@ -108,7 +108,7 @@ class AccountsTest(unittest.TestCase):
                                              n=16384, r=8, p=1).hex()
             self.assertEqual(row['password_hash'], expected)
 
-    def test_prediction_credit_cap_is_enforced_without_debiting_rejections(self):
+    def test_prediction_budget_uses_available_balance_without_per_order_cap(self):
         _, _, cookie = self.request('POST', '/api/signup', {'confirmPassword': 'pass-cap', 'signupCode': '777',
             'name': 'Cap', 'email': 'cap@example.com', 'password': 'pass-cap',
         })
@@ -119,19 +119,21 @@ class AccountsTest(unittest.TestCase):
         order = {'coin': 'BTC', 'marketId': '60-0', 'side': 'up',
                  'startsAt': start * 1000, 'requestId': 'credit-cap-request-0001'}
         with patch('server.time.time', return_value=now), patch('server.candle_close', return_value=100), patch('server.fresh_spot', return_value=101), patch('server.market_up', return_value=68):
-            for budget in (1000.001, 1000.01, 1001, 14250):
+            for budget in (0, 0.5, -1):
                 status, error, _ = self.request('POST', '/api/predictions', dict(order, budget=budget), cookie, csrf)
                 self.assertEqual(status, 400)
-                self.assertIn('1,000 credits', error['error'])
+                self.assertIn('at least 1 credit', error['error'])
+            over = self.request('POST', '/api/predictions', dict(order, budget=20001, requestId='credit-cap-request-over'), cookie, csrf)
+            self.assertEqual(over[0], 400)
             unchanged = self.request('GET', '/api/account', cookie=cookie)[1]
             self.assertEqual(unchanged['user']['balance_cents'], before['user']['balance_cents'])
             self.assertEqual(unchanged['predictions'], [])
             self.assertEqual(unchanged['contestWallet']['spent_cents'], 0)
-            status, accepted, _ = self.request('POST', '/api/predictions', dict(order, budget=1000), cookie, csrf)
+            status, accepted, _ = self.request('POST', '/api/predictions', dict(order, budget=5000), cookie, csrf)
             self.assertEqual(status, 201, accepted)
             self.assertEqual(accepted['user']['balance_cents'], before['user']['balance_cents'])
-            self.assertEqual(accepted['contestWallet']['remaining_cents'], 0)
-            self.assertEqual(accepted['contestWallet']['spent_cents'], 100000)
+            self.assertEqual(accepted['contestWallet']['remaining_cents'], 1500000)
+            self.assertEqual(accepted['contestWallet']['spent_cents'], 500000)
 
     def test_signup_requires_exact_secret_code_and_creates_nothing_on_failure(self):
         server.AUTH_ATTEMPTS.clear()
@@ -486,7 +488,9 @@ class AccountsTest(unittest.TestCase):
             status, account, _ = self.request('POST', '/api/predictions', order, cookie, csrf)
             self.assertEqual(status, 201, account)
             self.assertEqual(account['user']['balance_cents'], 1000000)
-            self.assertEqual(account['contestWallet']['remaining_cents'], 95000)
+            # Daily 10k + first-hour 10k unlock − 50 credits spent.
+            self.assertEqual(account['contestWallet']['remaining_cents'], 1995000)
+            self.assertFalse(account['contestWallet']['hourBonusPending'])
             self.assertEqual(len(account['predictions']), 1)
             status, replay, _ = self.request('POST', '/api/predictions', order, cookie, csrf)
             self.assertEqual(replay['user']['balance_cents'], account['user']['balance_cents'])
@@ -713,7 +717,9 @@ class AccountsTest(unittest.TestCase):
         self.assertEqual(settled['user']['balance_cents'],1000000)
         with patch('server.time.time', return_value=now):
             wallet = self.request('GET','/api/account',cookie=cookie)[1]['contestWallet']
-        self.assertEqual(wallet['remaining_cents'], 100000-cost+up['payout_cents'])
+        # Both predictions share one hourly unlock: daily 10k + hourly 10k − spent + win payout.
+        self.assertEqual(wallet['remaining_cents'], 2000000 - cost + up['payout_cents'])
+        self.assertEqual(wallet['playedHours'], 1)
         with server.connect() as conn:
             self.assertEqual(conn.execute('SELECT count(*) FROM settlements s JOIN predictions p ON p.id=s.prediction_id WHERE p.user_id=?',(user_id,)).fetchone()[0],2)
 

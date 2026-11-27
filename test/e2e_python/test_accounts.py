@@ -10,7 +10,7 @@ from .helpers import ACCOUNT, expect_signed_in, fill_login, seed_account
 
 
 def test_signup_creates_account_and_restores_session_after_reload(page: Page, context: BrowserContext):
-    """Sign up in the UI, verify cookie flags and restore the hourly wallet."""
+    """Sign up in the UI, verify cookie flags and restore the daily wallet."""
     page.goto('/signup.html')
     expect(page.get_by_label('Signup code', exact=True)).to_have_count(0)
     page.get_by_label('Name', exact=True).fill(ACCOUNT['name'])
@@ -27,7 +27,11 @@ def test_signup_creates_account_and_restores_session_after_reload(page: Page, co
     page.reload()
     expect_signed_in(page)
     snapshot = page.request.get('/api/account').json()
-    assert snapshot['contestWallet']['remaining_cents'] == 100_000
+    assert snapshot['contestWallet']['remaining_cents'] == 1_000_000
+    assert snapshot['contestWallet']['dailyCredits'] == 10_000
+    assert snapshot['contestWallet']['hourlyCredits'] == 10_000
+    assert snapshot['contestWallet']['hourBonusPending'] is True
+    assert snapshot['contestWallet']['playedHours'] == 0
     assert snapshot['predictions'] == []
 
 
@@ -135,7 +139,7 @@ def test_portfolio_hides_account_data_until_visitor_logs_in(page: Page, context:
     page.get_by_role('link', name='Portfolio', exact=True).click()
     expect(page.locator('#portfolio-content')).to_be_visible()
     expect(page.locator('#portfolio-login')).to_be_hidden()
-    expect(page.locator('#portfolio-balance')).to_have_text('1,000.00 credits')
+    expect(page.locator('#portfolio-balance')).to_have_text('10,000.00 credits')
     expect(page.locator('#history-empty')).to_contain_text('No predictions yet.')
 
 

@@ -3,7 +3,6 @@
  */
 /* Pure demo market logic, shared by the browser and Node checks. */
 (function(root) {
-  const maxPredictionCredits = 1000;
   const markets = [
     {id:'60-0',minutes:60,start:'17:00',end:'18:00',status:'open',strike:67450,up:68,remaining:'17m 48s'},
     {id:'30-0',minutes:30,start:'17:00',end:'17:30',status:'settled',strike:67450,close:67512,up:54},
@@ -16,7 +15,7 @@
   ];
   /** Validate market state, side, budget, and balance before calculating fractional shares and rounded payout. */ function quote(market,side,budget,balance) {
     const cents = side === 'up' ? market.up : 100-market.up;
-    if (market.status !== 'open' || !Number.isFinite(market.strike) || !['up','down'].includes(side) || !Number.isFinite(budget) || !Number.isFinite(balance) || budget<1 || budget>maxPredictionCredits || budget>balance || !Number.isInteger(cents) || cents<=0 || cents>=100) return null;
+    if (market.status !== 'open' || !Number.isFinite(market.strike) || !['up','down'].includes(side) || !Number.isFinite(budget) || !Number.isFinite(balance) || budget<1 || budget>balance || !Number.isInteger(cents) || cents<=0 || cents>=100) return null;
     const costCents=Math.ceil(budget*100-1e-7);
     if(costCents>Math.round(balance*100))return null;
     const contracts=costCents/cents,payoutCents=Math.ceil(costCents*100/cents);
@@ -137,7 +136,7 @@
     for(const c of bars){low=Math.min(low,c[1]);high=Math.max(high,c[2]);}
     for(const p of samples){low=Math.min(low,p.price);high=Math.max(high,p.price);}
     if(low===Infinity)return {line:'',up:'',down:'',tip:null,count:0,secondCount:0};
-    const pad=Math.max((high-low)*.12,high*.000001);low-=pad;high+=pad;
+    const pad=Math.max((high-low)*.08,high*.000001);low-=pad;high+=pad;
     const /** Project a timestamp onto the interval's horizontal axis. */ x=t=>(t-start)/(end-start)*1000;
     const /** Project a price using the range of recorded minute highs and lows. */ y=p=>116-(p-low)/(high-low)*102;
     const /** Format an SVG coordinate pair without changing the source values. */ xy=(t,p)=>`${x(t).toFixed(3)},${y(p).toFixed(3)}`;
@@ -145,7 +144,7 @@
     // Navigation and delayed browser timers can skip recordings without missing
     // market history. Longer outages still split unless minute closes backfill them.
     const line=samples.map((p,i)=>`${i&&p.t-samples[i-1].t<=60000?'L':'M'}${xy(p.t,p.price)}`).join(' ');
-    const paths={up:'',down:''},half=60000/(end-start)*1000*.22;
+    const paths={up:'',down:''},half=60000/(end-start)*1000*.36;
     for(const c of bars){
       const center=x(c[0]*1000+30000),open=y(c[3]),close=y(c[4]),top=Math.min(open,close),height=Math.max(.8,Math.abs(open-close));
       paths[c[4]>=c[3]?'up':'down']+=`M${center.toFixed(3)},${y(c[2]).toFixed(3)}V${y(c[1]).toFixed(3)} M${(center-half).toFixed(3)},${top.toFixed(3)}h${(half*2).toFixed(3)}v${height.toFixed(3)}h${(-half*2).toFixed(3)}Z `;
@@ -153,7 +152,7 @@
     const last=samples.at(-1);
     return {line,...paths,tip:last?{x:x(last.t),y:y(last.price),price:last.price}:null,low,high,count:bars.length,secondCount:recorded.length};
   }
-  const model={maxPredictionCredits,markets,quote,outcome,estimateChances,minuteVolatility,normalCDF,calibratedProbability,dataStatus,configure,adjacentMarkets,minutePlot,quoteReady:false,initialBalance:10000,spot:67528.50,coin:typeof window!=='undefined'?window.PredictCoins.available[0]:null};
+  const model={markets,quote,outcome,estimateChances,minuteVolatility,normalCDF,calibratedProbability,dataStatus,configure,adjacentMarkets,minutePlot,quoteReady:false,initialBalance:10000,spot:67528.50,coin:typeof window!=='undefined'?window.PredictCoins.available[0]:null};
   if (typeof module !== 'undefined' && module.exports) module.exports=model;
   else root.PredictModel=model;
 })(typeof globalThis!=='undefined'?globalThis:this);

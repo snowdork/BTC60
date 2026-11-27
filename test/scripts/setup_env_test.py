@@ -47,11 +47,12 @@ class SetupEnvironmentTest(unittest.TestCase):
         self.assertIn('no account cap or per-network signup budgets', output)
         self.assertFalse((self.root / '.env').exists())
 
-    def test_local_chooses_separate_port_when_vps_profile_exists(self):
+    def test_local_keeps_default_port_when_vps_profile_exists(self):
         (self.root / '.env').write_text('P60_PORT=8085\n')
         status, output = self.run_setup('--local', '--non-interactive')
         self.assertEqual(status, 0, output)
-        self.assertIn('http://localhost:18085', output)
+        self.assertIn('http://localhost:8085', output)
+        self.assertEqual(setup_env.settings((self.root / '.env.local').read_text())['P60_PORT'], '8085')
 
     def test_vps_requires_signup_code_without_writing_partial_file(self):
         with patch.dict(os.environ, {'P60_SIGNUP_CODE': ''}):

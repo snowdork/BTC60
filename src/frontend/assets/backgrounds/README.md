@@ -1,7 +1,12 @@
-Generated with the built-in image_gen tool for the welcome, login, and signup backgrounds.
+Generated with the built-in image tool for welcome and account backgrounds.
 
-Final asset: `hourly-markets.webp` (optimized from the generated PNG).
+| File | Use |
+| --- | --- |
+| `markets-horizon.webp` | Splash / welcome hero — Bitcoin, Oil, and Weather in one tropical seascape |
+| `tropical-markets.webp` | Login and signup — lagoon desk with bitcoin, oil, and weather cues |
+| `hourly-markets.webp` | Legacy cyberspace market collage |
+| `icy-coins-color.webp` | Earlier welcome coin field |
+| `sea-islands.webp` | Earlier island auth backdrop |
+| `playfield.webp` | Terminal / playfield atmosphere |
 
-Final edit prompt:
-
-Restyle this generated hourly prediction market background into a sophisticated 1990s digital cyberspace aesthetic with modern polish. Preserve three subjects: Bitcoin and chart graphics left, oil pumpjacks center, weather storm/sun/wind right, and large clock arc. Use low-poly early CGI forms, subtle pixel dithering, neon emerald amber electric blue wireframe edges, dark navy CRT atmosphere and perspective grid floor. Rich and cinematic, nostalgic 1995 computer art but clean and beautifully composed. Wide landscape website background; dark upper center negative space for HTML headline. No text, no lettering, no watermark, no UI panels.
+New assets keep open upper space for HTML headlines and avoid embedded text or logos.

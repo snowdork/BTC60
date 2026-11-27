@@ -258,9 +258,6 @@ def main(argv=None):
             keys.extend(['P60_DOMAIN', 'P60_ADDITIONAL_ORIGINS', 'P60_MAX_REQUESTS', 'PREDICT60_LOG_LEVEL', 'P60_IMAGE_TAG'])
             if 'P60_DOMAIN' not in existing and existing.get('P60_HOST'):
                 values['P60_DOMAIN'] = urlsplit(existing['P60_HOST']).hostname or values['P60_DOMAIN']
-        elif previous is None and (ROOT / '.env').is_file():
-            vps_port = settings((ROOT / '.env').read_text()).get('P60_PORT', '8085')
-            values['P60_PORT'] = '8085' if vps_port == '18085' else '18085'
         values.update({key: os.environ[key] for key in keys if key in os.environ})
         interactive = not args.non_interactive
         chosen = {}

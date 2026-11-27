@@ -14,10 +14,10 @@ clock icon, flip animations or layout shifts. Responsive layouts wrap across
 multiple rows. `src/frontend/hud.css` owns the pinned HUD and Interval HUD
 layouts; `responsive.css` retains the shared chart/card and selector styles.
 
-The selected coin icon, USD price, and hourly dollar/percentage change are in
-a shared graph header outside the top HUD. It is visible in Hour view; Interval
-hides it and uses the selected interval’s live/closing and starting prices in
-its combined HUD, avoiding duplicate price panes. Coin and
+The selected coin icon, USD price, and hourly dollar/percentage change sit
+inside the Hour chart plot as a compact overlay (no separate “LIVE SPOT”
+heading row). Interval keeps the selected play’s live/closing and starting
+prices in its combined HUD, avoiding duplicate price panes. Coin and
 duration controls are inside the pinned HUD above the graph. Coin buttons show
 larger icons without repeated ticker text; accessible names and tooltips identify
 each coin, and a missing/failed image reveals the ticker fallback. The redundant time/cutoff legend is
@@ -228,9 +228,12 @@ Without a validated artifact for a coin, the normal-CDF model remains explicitly
 
 ## Review and execution
 
-Users select a side and a budget of 1–1,000 credits within their available hourly
-balance. Fractional shares use the full budget; fees are zero. Stakes with
-sub-cent precision round up to the next credit cent. Winning payouts use integer
+Users select a side and a budget of at least 1 credit within their available
+balance. Signup day starts with 10,000 credits; afterward the daily 10,000
+requires contest activity on the prior GMT day. The first prediction in a GMT
+hour unlocks another 10,000 for that hour. There is no fixed per-order cap.
+Fractional shares use the full budget; fees are zero. Stakes with sub-cent
+precision round up to the next credit cent. Winning payouts use integer
 arithmetic: `(cost_cents * 100 + price_cents - 1) // price_cents`. A winning
 contract returns 1 credit and a losing contract returns zero. Potential profit
 is winning return minus cost; USD market prices are distinct from game credits.
@@ -264,7 +267,7 @@ The terminal lists unsettled predictions with countdowns and marks account wager
 | `src/backend/server.py` | Static serving, catalog/account API, orders, settlements |
 | `scripts/database.py` | Explicit initialization, status, backup, reset |
 
-SQLite stores users, hashed sessions, predictions, settlements, coins, and migration versions. Each player receives 1,000 contest credits per hour, with a fresh balance at each GMT hour boundary independently of prior settlements. Passwords use salted scrypt; sessions use HttpOnly/SameSite cookies and CSRF tokens. Account data persists across browser sessions and server restarts. Local storage holds presentation preferences rather than balances or saved orders.
+SQLite stores users, hashed sessions, predictions, settlements, coins, and migration versions. Each player receives 10,000 contest credits per GMT day, plus 10,000 more the first time they play in a GMT hour. Unused credits reset at 00:00 GMT. Hourly and daily contests finalize after all entries settle. Passwords use salted scrypt; sessions use HttpOnly/SameSite cookies and CSRF tokens. Account data persists across browser sessions and server restarts. Local storage holds presentation preferences rather than balances or saved orders.
 
 Browser POST origins must exactly match `P60_HOST` or an alias in
 `P60_ADDITIONAL_ORIGINS`, including scheme and port. Localhost access to the
@@ -291,7 +294,7 @@ UI/chart updates run once per second; incoming prices update the model immediate
 
 Settlement fetches provider benchmarks outside SQLite writer transactions and
 deduplicates each coin/boundary/source per pass. Finalization uses an indexed
-read-only preflight: only an ended hourly contest with no unsettled entries
+read-only preflight: only an ended hourly or daily contest with no unsettled entries
 needs a writer transaction. The transaction still rechecks the contest before
 persisting ranks and prizes. Empty closed contests finalize normally; active,
 already-finalized and still-pending periods do not acquire the idle writer lock.

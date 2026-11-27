@@ -113,18 +113,18 @@ test('last-hour winner badge requires a finalized first-place result and clears 
   account.lastHourContest=null;render();assert.equal(get('last-hour-winner').hidden,true);
 });
 
-test('reused hourly winnings allow further orders in an interval up to the per-prediction cap',()=>{
+test('available budget includes a pending hourly grant before the first play of the hour',()=>{
   const start=source.indexOf('function budgetAvailable(');
   const end=source.indexOf('  /** Show a transient',start);
   const market={startsAt:1800000000000,endsAt:1800003600000};
-  const context={available:1500,market,maxPredictionCredits:1000,
-    account:{predictions:[{coin:'BTC',mode:'contest',starts_at:1800000000,ends_at:1800003600,cost_cents:100000}]},
+  const context={available:10000,market,
+    account:{user:{id:1},contestWallet:{hourBonusPending:true,hourBonusCredits:10000},predictions:[]},
     window:{PredictSegmentCard:require('../../src/frontend/segment-card.js'),PredictModel:{coin:{symbol:'BTC'}}}};
   context.balance=()=>context.available;
   vm.createContext(context);vm.runInContext(source.slice(start,end),context);
-  assert.equal(vm.runInContext('budgetAvailable()',context),1000);
-  context.available=275.25;
-  assert.equal(vm.runInContext('budgetAvailable()',context),275.25);
+  assert.equal(vm.runInContext('budgetAvailable()',context),20000);
+  context.account.contestWallet.hourBonusPending=false;
+  assert.equal(vm.runInContext('budgetAvailable()',context),10000);
   context.available=0;
   assert.equal(vm.runInContext('budgetAvailable()',context),0);
 });
@@ -250,7 +250,7 @@ test('Hour saved predictions use compact direction tags with full details for ev
 test('NO CREDITS banner follows the signed-in balance and hides on read-only intervals',()=>{
   const banner={hidden:true},account={ready:true,user:{id:1}};
   let credits=0;
-  const context={account,market:{status:'open'},balance:()=>credits,$:()=>banner};
+  const context={account,market:{status:'open'},balance:()=>credits,budgetAvailable:()=>credits,$:()=>banner};
   const start=source.indexOf('function renderCreditState()'),end=source.indexOf('  /** Render execution state',start);
   vm.createContext(context);vm.runInContext(source.slice(start,end),context);
   const render=()=>vm.runInContext('renderCreditState()',context);

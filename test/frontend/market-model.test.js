@@ -107,10 +107,12 @@ test('pricing backfill failures are distinct from benchmark failures',()=>{
  assert.equal(dataStatus({...model,pricingHistoryStatus:'loading'},market,now).ready,false);
 });
 
-test('prediction cap accepts 1000 credits and rejects larger budgets even with sufficient balance',()=>{
+test('prediction budgets may use the full available balance without a fixed per-order cap',()=>{
  const m=markets[0];
  assert.equal(quote(m,'up',1000,14250).cost,1000);
- for(const budget of [1000.001,1000.01,1001,14250])assert.equal(quote(m,'up',budget,14250),null);
+ assert.equal(quote(m,'up',5000,14250).cost,5000);
+ assert.equal(quote(m,'up',14250,14250).cost,14250);
+ assert.equal(quote(m,'up',14250.01,14250),null);
  assert.equal(quote(m,'up',1000,999),null);
 });
 

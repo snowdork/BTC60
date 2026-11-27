@@ -33,14 +33,16 @@ bash scripts/setup-local.sh --check
 sudo bash scripts/setup-local.sh --start
 ```
 
-Open the URL printed by setup. A new local profile uses port 8085, or 18085
-when a VPS `.env` already exists (8085 if that VPS profile uses 18085).
-You can choose a different port. Authorize the exact local HTTP origin in your
-Google web client's JavaScript origins. Use `-` at the client-ID prompt to
-disable Google sign-in when testing password registration only.
+Open the URL printed by setup. A new local profile defaults to port **8085**,
+the same default as VPS. You can choose a different port at the prompt or with
+`P60_PORT`. Authorize the exact local HTTP origin in your Google web client's
+JavaScript origins. Use `-` at the client-ID prompt to disable Google sign-in
+when testing password registration only.
 
 `--start` builds and replaces `p60-local`, preserving its data volume, and waits
-for the app health check. A failed build leaves the running app untouched.
+for the app health check. Before starting, it stops every Predict60 Docker
+container so a VPS stack on 8085 does not block local startup. A failed build
+leaves the running app untouched.
 For subsequent source updates, run `sudo bash scripts/restart-docker.sh --local --recreate`.
 Omit `--recreate` for a plain restart using the existing image and configuration.
 See [local operation](LOCAL.md) for switching from the Python watchdog and logs.
@@ -53,23 +55,26 @@ bash scripts/setup-vps.sh --check
 sudo bash scripts/setup-vps.sh --start
 ```
 
-Choose your production domain. On a new profile, an existing
-`docker.env` is used to migrate settings, including its organizer code; review
-these values in the prompts. The legacy file is preserved. Without that file,
-the deployment template supplies defaults. A code is needed only when its gate
-is enabled in `CONST.py`.
+Choose your production domain. Keep `P60_PORT=8085` unless the shared host proxy
+is pointed elsewhere. On a new profile, an existing `docker.env` is used to
+migrate settings, including its organizer code; review these values in the
+prompts. The legacy file is preserved. Without that file, the deployment
+template supplies defaults. A code is needed only when its gate is enabled in
+`CONST.py`.
 
 Point DNS at the VPS and configure the shared HTTPS proxy to forward the domain
-to the printed loopback port. Authorize the primary HTTPS origin and any aliases
-in Google. Setup does not install Docker, edit DNS, or change the shared proxy.
-Follow [VPS HTTPS configuration](VPS.md#shared-https-configuration) and then run
-`bash deploy/check-vps.sh` to check public HTTPS. Startup health checks verify the
-app inside Docker; they do not verify DNS, Google credentials, or public HTTPS.
+to `127.0.0.1:8085` (or the printed loopback port). Authorize the primary HTTPS
+origin and any aliases in Google. Setup does not install Docker, edit DNS, or
+change the shared proxy. Follow [VPS HTTPS configuration](VPS.md#shared-https-configuration)
+and then run `bash deploy/check-vps.sh` to check public HTTPS. Startup health
+checks verify the app inside Docker; they do not verify DNS, Google credentials,
+or public HTTPS.
 
 Before upgrading an existing production installation, take a database backup
 using the procedures in [Docker operation](DOCKER.md#data-and-upgrades).
 `--start` builds and recreates only the app, preserving volumes and the shared
-proxy. It explicitly selects `restart-docker.sh --recreate` and waits for health:
+proxy. It explicitly selects `restart-docker.sh --recreate`, stops any local
+Predict60 containers first, and waits for health:
 
 ```bash
 sudo bash scripts/setup-vps.sh --start

@@ -82,13 +82,17 @@ Use `bash scripts/restart-docker.sh --local` for a plain restart of the existing
 container. Add `--recreate` for first startup or to apply code, environment, or
 port changes. Both paths preserve the data volume and check app readiness.
 
-With `--recreate`, after a successful build, the helper stops `predict60.service` when it
-is installed, before replacing/starting the Docker app. Run the helper with
-`sudo` for this handoff. If stopping the service fails, Docker replacement is
-aborted. A failed build leaves the host service running. Stopping the service
-does not disable its boot startup; use `sudo systemctl disable predict60` if
-Docker will permanently replace the host service.
+Before starting, every path stops Predict60 Docker containers (`p60-local` and
+Compose projects `p60` / `p60-local`) so local and VPS can share host port 8085.
+Volumes stay intact; only one Predict60 app runs at a time on that port.
 
+With `--recreate`, after a successful build, the helper stops `predict60.service`
+when it is installed, then stops Predict60 containers, before replacing/starting
+the Docker app. Run the helper with `sudo` for this handoff. If stopping the
+service fails, Docker replacement is aborted. A failed build leaves the host
+service and running containers untouched. Stopping the service does not disable
+its boot startup; use `sudo systemctl disable predict60` if Docker will
+permanently replace the host service.
 
 Open **http://localhost:8085** by default, or `http://localhost:<P60_PORT>`
 when you changed the port in `.env.local`. Use the `localhost` hostname to match
@@ -98,10 +102,8 @@ container, keeps accounts in `p60-local-data`, limits logs, and uses a read-only
 root filesystem with a writable data volume and 64 MiB temporary filesystem.
 
 Local Docker and Compose both build `p60:local-dev`, separate from the VPS
-image. If a VPS container already publishes port 8085, choose another
-`P60_PORT` in `.env.local` (for example, `18085`) before starting locally.
-The restart helper reports Docker port conflicts before replacing a container.
-For example, `P60_PORT=18085` uses `http://localhost:18085`. The production
+image. After Predict60 containers are stopped, a remaining non-Predict60
+publisher on the chosen port still fails with a conflict. The production
 `compose.yaml` reads `.env` and does not use the local signup code; use the
 `--local` helper or `compose.local.yaml` for development.
 Authorize `http://localhost:<P60_PORT>` in your Google web client's JavaScript
@@ -191,7 +193,10 @@ The TypeScript account browser suite is retained as an optional backup.
   [the exact configuration and command](DOCKER.md). Separate local Compose
   already sets `P60_HOST` to `http://localhost:<P60_PORT>`. Google's authorized
   origins must also include this address when using Google login.
-- Port in use: stop the other process/supervisor or choose another Python port.
+- Port in use: for Docker, rerun `restart-docker.sh` so it stops sibling
+  Predict60 containers first; for Python, stop the other process/supervisor or
+  choose another port. Unrelated containers still holding 8085 need a manual stop
+  or a different `P60_PORT`.
 - Changes missing in Docker: rebuild the image; editing `dist/` has no effect.
 - Missing history or settlement delays: check connectivity and provider errors;
   health status does not establish provider availability.

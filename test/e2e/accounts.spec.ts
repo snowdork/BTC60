@@ -16,7 +16,11 @@ test('signup creates an account, signs in, and restores the session after reload
   await expectSignedIn(page);
   const response = await page.request.get('/api/account');
   const snapshot = await response.json();
-  expect(snapshot.contestWallet.remaining_cents).toBe(100_000);
+  expect(snapshot.contestWallet.remaining_cents).toBe(1_000_000);
+  expect(snapshot.contestWallet.dailyCredits).toBe(10_000);
+  expect(snapshot.contestWallet.hourlyCredits).toBe(10_000);
+  expect(snapshot.contestWallet.hourBonusPending).toBe(true);
+  expect(snapshot.contestWallet.playedHours).toBe(0);
   expect(snapshot.predictions).toEqual([]);
 });
 
@@ -118,7 +122,7 @@ test('portfolio hides account data until the visitor logs in', async ({ page, co
   await page.getByRole('link', { name: 'Portfolio', exact: true }).click();
   await expect(page.locator('#portfolio-content')).toBeVisible();
   await expect(page.locator('#portfolio-login')).toBeHidden();
-  await expect(page.locator('#portfolio-balance')).toHaveText('1,000.00 credits');
+  await expect(page.locator('#portfolio-balance')).toHaveText('10,000.00 credits');
   await expect(page.locator('#history-empty')).toContainText('No predictions yet.');
 });
 

@@ -42,7 +42,9 @@ Path('level').write_text(os.environ['PREDICT60_LOG_LEVEL'])
 with Path('starts').open('a') as f: f.write(str(os.getpid()) + '\\n')
 server.serve_forever()
 ''')
-            shutil.copy(Path(__file__).resolve().parents[2] / 'src/backend/p60_logging.py', root / 'src/backend/p60_logging.py')
+            backend = Path(__file__).resolve().parents[2] / 'src/backend'
+            for name in ('p60_logging.py', 'local_settings.py'):
+                shutil.copy(backend / name, root / 'src/backend' / name)
             with socket.socket() as sock:
                 sock.bind(('127.0.0.1', 0))
                 port = sock.getsockname()[1]

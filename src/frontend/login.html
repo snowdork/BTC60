@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="welcome.css">
     <link rel="stylesheet" href="brand.css">
     <link rel="stylesheet" href="island-auth.css">
+    <link rel="stylesheet" href="metal.css">
     <link rel="icon" href="assets/brand/p60-mark.svg" type="image/svg+xml">
   </head>
   <body class="auth-page retro-auth-page island-auth-page">
@@ -27,9 +28,14 @@
       </nav>
     </header>
     <main class="panel auth-card">
-      <span class="eyebrow">YOUR NEXT CALL STARTS HERE</span>
+      <span class="eyebrow">TROPICAL MARKETS · GMT HOURS</span>
       <h1>Welcome back</h1>
-      <p>Log in and make your next call.</p>
+      <p>Log in from the lagoon desk. Bitcoin is live; Oil and Weather are on the horizon.</p>
+      <ul class="auth-market-strip" aria-label="Market themes">
+        <li data-market="bitcoin"><i aria-hidden="true"></i>Bitcoin</li>
+        <li data-market="oil"><i aria-hidden="true"></i>Oil</li>
+        <li data-market="weather"><i aria-hidden="true"></i>Weather</li>
+      </ul>
       <form id="auth-form" data-mode="login">
         <label for="email">Email</label>
         <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
