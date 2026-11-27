@@ -234,10 +234,12 @@ recovery limitations still apply; see the main VPS guide.
 
 ## Contests and sponsors
 
-Startup adds contest tables automatically; back up before upgrading. Sponsor
-configuration and the local prize CLI are documented in
-[contest operations](../doc/CONTEST_OPERATIONS.md). Prize pools are unconfigured
-by default. Docker rebuilds must include the new contest module and admin script.
+Startup adds contest tables automatically; back up before upgrading. Prefer a
+backed-up database reset when cutting over to a new credit rule version so grant
+and board state stay consistent. Sponsor configuration and the local prize CLI
+are documented in [contest operations](../doc/CONTEST_OPERATIONS.md). Prize pools
+are unconfigured by default. Docker rebuilds must include the contest module,
+admin script, and splash frontend assets.
 
 ## Request capacity
 

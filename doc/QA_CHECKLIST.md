@@ -130,11 +130,12 @@ Use a separate end-to-end check for live provider and public HTTPS behavior.
   Inspect authoritative saved execution terms.
 - Exact preceding-minute closes determine outcomes; ties resolve Up. Missing
   benchmarks leave orders pending and retryable. Winning payouts credit once.
-- Same-day returns can be reused; the next GMT day receives a fresh 10,000-credit
-  daily grant only when the prior day had contest activity. A skipped day forfeits
-  that daily grant while hourly unlocks still work. The first prediction in an hour
-  unlocks that hour's 10,000 even after skipped hours. Final ranks/prizes wait for
-  every entry, and equal scores share ranks.
+- Same-day returns can be reused. At 00:00 GMT the daily 10,000-credit grant
+  requires activity in the prior 24 hours; a skipped day forfeits that grant while
+  hourly presence grants still work. A logged-on active session (or a prediction)
+  awards each GMT hour's 10,000. Confirm hourly congrats and settlement win/lose
+  splashes. Public boards show the top 10. Final ranks/prizes wait for every
+  entry, and equal scores share ranks.
 - Idle settlement and contests awaiting benchmarks do not acquire SQLite's
   writer lock. A closed empty contest still finalizes. Provider work happens
   outside writer transactions. Concurrency/overload slots remain bounded.

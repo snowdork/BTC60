@@ -79,7 +79,7 @@ class StaticBuildTest(unittest.TestCase):
                 self.assertIn(Path(name).suffix, {'.html', '.css', '.js'})
                 self.assertNotIn('.test.', name)
                 self.assertNotIn('/', name)
-        self.assertNotIn('splash.js', build.PUBLIC_FILES)
+        self.assertNotIn('server.py', build.PUBLIC_FILES)
 
 
 if __name__ == '__main__':

@@ -54,13 +54,14 @@ BTC · ETH · SOL · XRP · DOGE · ADA · LTC · LINK · AVAX · SUI. This is a
 
 Prediction budgets have no fixed per-order cap beyond your available balance.
 Credits are game points; market prices remain USD. Signup day starts with
-**10,000 credits**. After that, the **10,000-credit daily grant** requires at
-least one contest prediction on the **prior GMT day**—skip a day and the next
-day’s daily bonus is withheld (hourly unlocks still work). The first prediction
-in a GMT hour unlocks another **10,000 credits** for that hour. Settled winnings
-can be reused the same day. Unused credits do not carry past **00:00 GMT**.
-Hourly and daily winners are declared after all entries for that period settle;
-missing benchmarks delay results, not the next day’s reset.
+**10,000 credits**. At **00:00 GMT** the daily **10,000-credit** grant requires
+activity in the prior 24 hours—skip a day and the next day’s daily bonus is
+withheld (hourly grants still work). Each GMT hour awards another
+**10,000 credits** while you are logged on and active (a prediction also earns
+that hour). Settled winnings can be reused the same day. Unused credits do not
+carry past **00:00 GMT**. Public boards show the top 10. Hourly and daily
+winners are declared after all entries for that period settle; missing
+benchmarks delay results, not the next day’s reset.
 Open **Contests & winners** to play or inspect results. Sponsor and prize setup is
 documented in [contest operations](doc/CONTEST_OPERATIONS.md);
 [revenue research](doc/CONTEST_REVENUE_PLAN.md) covers provider options.

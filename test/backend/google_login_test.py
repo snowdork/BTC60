@@ -183,8 +183,9 @@ class GoogleLoginHTTPTest(unittest.TestCase):
         self.assertEqual(status, 200)
         account = self.request('GET', '/api/account', cookie=cookie)[1]
         self.assertEqual(account['user']['email'], 'new@example.com')
-        self.assertEqual(account['contestWallet']['remaining_cents'], 1000000)
-        self.assertTrue(account['contestWallet']['hourBonusPending'])
+        self.assertEqual(account['contestWallet']['remaining_cents'], 2000000)
+        self.assertTrue(account['contestWallet']['hourGranted'])
+        self.assertFalse(account['contestWallet']['hourBonusPending'])
         with server.connect() as conn:
             self.assertEqual(conn.execute('SELECT user_id FROM google_identities WHERE google_sub=?', ('new-google',)).fetchone()[0], account['user']['id'])
             self.assertEqual(conn.execute('SELECT password_hash FROM users').fetchone()[0], '')

@@ -229,9 +229,9 @@ Without a validated artifact for a coin, the normal-CDF model remains explicitly
 ## Review and execution
 
 Users select a side and a budget of at least 1 credit within their available
-balance. Signup day starts with 10,000 credits; afterward the daily 10,000
-requires contest activity on the prior GMT day. The first prediction in a GMT
-hour unlocks another 10,000 for that hour. There is no fixed per-order cap.
+balance. Signup day starts with 10,000 credits; at 00:00 GMT the daily 10,000
+requires activity in the prior 24 hours. Each GMT hour awards another 10,000
+while the player is logged on and active. There is no fixed per-order cap.
 Fractional shares use the full budget; fees are zero. Stakes with sub-cent
 precision round up to the next credit cent. Winning payouts use integer
 arithmetic: `(cost_cents * 100 + price_cents - 1) // price_cents`. A winning

@@ -2,17 +2,19 @@
 
 ## Deploy and rules
 
-Rule version: `daily-10k-prior-day-activity-v6`.
+Rule version: `daily-10k-active-hourly-presence-v8`.
 
-- Signup day starts with **10,000 credits**. Afterward the daily **10,000-credit**
-  grant requires contest activity on the prior GMT day; skip a day and the next day's
-  daily bonus is withheld.
-- Players must place a prediction to earn an hour's **10,000-credit** bonus; the first
-  prediction in that GMT hour unlocks it. Playing this hour does not auto-credit the
-  next hour. Skipping hours is allowed—returning later still unlocks that hour on the
-  first prediction.
+- Signup day starts with **10,000 credits**. At 00:00 GMT the daily **10,000-credit**
+  grant requires activity in the prior 24 hours; skip a day and the next day's daily
+  bonus is withheld.
+- Each GMT hour awards **10,000 credits** while the player is logged on and active.
+  Placing a prediction also earns that hour's bonus. Keep playing, keep getting free
+  credits.
 - Settled payouts return to spendable credits and can be reused the same day.
-- Unused credits do not carry past 00:00 GMT.
+- Unused credits do not carry past 00:00 GMT. The settlement worker runs end-of-day
+  processing after midnight: account balances recompute for the new GMT day, closed
+  contests finalize when settled, and `contest_day_resets` records the boundary.
+- Public hourly and daily boards show the **top 10**.
 - There is no per-prediction stake cap beyond the available balance.
 - Hourly and daily scores are settled returns minus costs. Ties share first place.
 - Daily winners are declared after 00:00 GMT once every entry for that day has settled.

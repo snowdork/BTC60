@@ -1,32 +1,35 @@
 # Deployment readiness review — November 27, 2026
 
-The Work-1 game upgrade is ready for a VPS Docker recreate. No production deploy,
-database reset, or host Caddy change was performed in this pass.
+Presence-based free credits, end-of-day processing, top-10 boards, and settlement
+splashes are ready for a VPS Docker recreate. Prefer a backed-up database reset
+for a clean rule cutover; schema creates new grant/reset tables on startup when
+the volume is retained. No production deploy was performed in this pass.
 
 ## Current upgrade (evidence)
 
-- Contest economy: **C$ 10,000** on signup day, then daily **C$ 10,000** only when
-  the prior GMT day had contest activity, plus **C$ 10,000** unlocked on the first
-  prediction in each GMT hour. The 1,000-credit per-prediction cap is removed.
-  Rule version: `daily-10k-prior-day-activity-v6`.
-- Startup backfills v4 `contest_entries.daily_id IS NULL` rows onto their GMT-day
-  contest so cutover-day spend, returns, and daily standings stay correct. Schema
-  changes remain non-destructive (`CREATE IF NOT EXISTS`; volume preserved).
-- Daily contest board, `lastDayContest` on account payloads, and welcome/auth
-  metal styling (`metal.css`, new backgrounds, terminal menu) ship with the app
-  image. Docker serves `src/frontend/`; regenerate `dist/` only for static export.
-- `restart-docker.sh` stops every Predict60 container before start/recreate so
-  local and VPS stacks cannot fight over port 8085. Watchdog fixture copies
-  `local_settings.py` with `p60_logging.py`.
-- Unit regressions cover the new grants, daily finalization, and v4→v5 daily_id
-  backfill. Oil/Weather stay coming-soon; Oil key rotation remains in `TODO.md`.
+- Contest economy: **C$ 10,000** on signup day; daily **C$ 10,000** at 00:00 GMT
+  when the player was active in the prior 24 hours; **C$ 10,000** each GMT hour
+  while logged on and active (a prediction also earns the hour). No per-prediction
+  stake cap beyond available balance. Rule version:
+  `daily-10k-active-hourly-presence-v8`.
+- Durable grant tables (`contest_hour_grants`, `contest_day_grants`,
+  `contest_day_resets`), settlement-worker end-of-day processing, and public
+  hourly/daily **top 10** boards. Hourly congrats and win/lose settlement
+  splashes ship with the frontend (`splash.js` / `splash.css`).
+- Unused background/preview assets trimmed from `PUBLIC_ASSETS` and disk.
+  Docker serves `src/frontend/`; regenerate `dist/` only for static export.
+- Unit and frontend regressions cover presence grants, EOD resets, top-10
+  boards, and splash queue behavior. Oil/Weather stay coming-soon; Oil key
+  rotation remains in `TODO.md`.
 
 ## Next VPS update (not yet executed)
 
-1. Commit or sync the Work-1 revision onto the VPS checkout. Confirm Docker mode
+1. Commit or sync this revision onto the VPS checkout. Confirm Docker mode
    (`p60` on `127.0.0.1:8085`, host Caddy). Keep the previous image tag for rollback.
 2. Backup the SQLite volume and copy it off-host
    ([Docker data and upgrades](../deploy/DOCKER.md#data-and-upgrades)).
+   For a clean presence-grant cutover, reset after backup
+   ([database maintenance](DATABASE_MAINTENANCE.md)).
 3. Validate:
 
    ```bash
@@ -40,16 +43,16 @@ database reset, or host Caddy change was performed in this pass.
    sudo bash scripts/restart-docker.sh --recreate
    ```
 
-   Preserves `p60-data`. Startup backfills `daily_id` and creates daily contests
-   without a reset. A failed build leaves the current app up.
+   A failed build leaves the current app up. If you skipped reset, startup still
+   creates new grant tables with `CREATE IF NOT EXISTS`.
 5. Verify with `bash deploy/check-vps.sh`, then login, Interval/Hour UI, a live
-   quote, one prediction/settlement, the new 10k daily / play-to-earn hour balance,
-   Contests (hourly + daily), and Phunky on 8086. Follow [QA_CHECKLIST.md](QA_CHECKLIST.md).
+   quote, presence hourly grant + splash, one prediction/settlement splash,
+   Contests top-10 (hourly + daily), and Phunky on 8086. Follow
+   [QA_CHECKLIST.md](QA_CHECKLIST.md) and [contest operations](CONTEST_OPERATIONS.md).
 
-Expect a same-day grant-model jump for active players (v4 1k/hour → v5 10k day +
-10k/hour). Pre-upgrade spend still counts after backfill. Prefer deploying near
-00:00 GMT if you want a cleaner credit-day boundary. Host Caddy only needs a
-reload if its file changed; app rebuilds alone do not update the proxy.
+Prefer deploying near 00:00 GMT for a cleaner credit-day boundary. Host Caddy
+only needs a reload if its file changed; app rebuilds alone do not update the
+proxy.
 
 Production HTTPS, provider availability, and load still need verification on the
 VPS. Keep one app process. Oil remains disabled until `TODO.md` key rotation.

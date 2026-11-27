@@ -1,6 +1,6 @@
 /* Share the market artwork across the entire sign-in journey. */
 .retro-auth-page{position:relative;isolation:isolate;background:#080f18!important;color:#f7fbff;--text:#f7fbff;--muted:#a6b6c5;--green:#78f0bc;--border:#80c5e43d;--surface:#0b1723;--raised:#142637}
-.retro-auth-page:before{content:'';position:fixed;inset:0;z-index:-2;background:linear-gradient(#050d1666,#050d16a8),url('assets/backgrounds/hourly-markets.webp') center/cover no-repeat;pointer-events:none}
+.retro-auth-page:before{content:'';position:fixed;inset:0;z-index:-2;background:linear-gradient(#050d1666,#050d16a8),url('assets/backgrounds/tropical-markets.webp') center/cover no-repeat;pointer-events:none}
 .retro-auth-page:after{content:'';position:fixed;inset:0;z-index:-1;background:repeating-linear-gradient(0deg,transparent 0px,transparent 3px,#02081425 4px);pointer-events:none}
 .retro-auth-page .auth-nav{position:relative}.retro-auth-page .brand-mark{border-radius:2px;font-family:'JetBrains Mono',monospace}.retro-auth-page .auth-nav a{color:#f0f8ff}
 .retro-auth-page .auth-card{position:relative;background:#08131ef2!important;border:1px solid #80c5e470!important;border-radius:4px;box-shadow:5px 5px 0 #0a2432,0 20px 70px #0007;backdrop-filter:blur(10px);padding-top:50px}
@@ -29,8 +29,8 @@ body.welcome-page footer.welcome-footer>span:last-child{display:block}
 
 /* Shared crypto, oil, and weather backdrop for welcome and categories. */
 .welcome-page{position:relative;isolation:isolate}
-.welcome-page:before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#101611f2 0%,#101611c7 45%,#10161170 100%),linear-gradient(0deg,#101611e6,transparent 65%),url('assets/backgrounds/hourly-markets.webp') center top/cover no-repeat}
-html[data-theme="light"] .welcome-page:before{background-image:linear-gradient(90deg,#f6f6eef5 0%,#f6f6eedb 45%,#f6f6ee99 100%),linear-gradient(0deg,#f6f6eeee,transparent 65%),url('assets/backgrounds/hourly-markets.webp')}
+.welcome-page:before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#101611f2 0%,#101611c7 45%,#10161170 100%),linear-gradient(0deg,#101611e6,transparent 65%),url('assets/backgrounds/icy-coins-color.webp') center top/cover no-repeat}
+html[data-theme="light"] .welcome-page:before{background-image:linear-gradient(90deg,#f6f6eef5 0%,#f6f6eedb 45%,#f6f6ee99 100%),linear-gradient(0deg,#f6f6eeee,transparent 65%),url('assets/backgrounds/icy-coins-color.webp')}
 @media(max-width:680px){.welcome-page:before{background-position:35% top}}
 
 .welcome-page .welcome-copy{max-width:600px}

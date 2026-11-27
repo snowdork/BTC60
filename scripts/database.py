@@ -60,8 +60,11 @@ def status(path):
     with closing(readonly(path)) as conn:
         integrity = conn.execute('PRAGMA integrity_check').fetchone()[0]
         print(f'Database: {path}\nIntegrity: {integrity}')
-        for table in ['users', 'sessions', 'categories', 'coins', 'instrument_sources', 'predictions', 'prediction_sources', 'settlements']:
-            print(f'{table}: {conn.execute("SELECT count(*) FROM " + table).fetchone()[0]}')
+        for table in ['users', 'sessions', 'categories', 'coins', 'instrument_sources', 'predictions',
+                      'prediction_sources', 'settlements', 'contests', 'contest_entries',
+                      'contest_hour_grants', 'contest_day_grants', 'contest_day_resets', 'contest_results']:
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                print(f'{table}: {conn.execute("SELECT count(*) FROM " + table).fetchone()[0]}')
         for category, count in conn.execute('SELECT category,count(*) FROM coins WHERE enabled=1 GROUP BY category ORDER BY category'):
             print(f'Enabled {category} instruments: {count} / 10')
         if integrity != 'ok' or conn.execute('PRAGMA foreign_key_check').fetchone():

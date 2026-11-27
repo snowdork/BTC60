@@ -49,6 +49,21 @@ class ContestTest(unittest.TestCase):
             self.assertEqual(wallet['playedHours'], 0)
             self.assertTrue(wallet['hourBonusPending'])
             self.assertEqual(wallet['hourBonusCredits'], 10000)
+            self.assertFalse(wallet['hourBonusSplash'])
+
+    def test_presence_awards_hourly_grant_with_splash(self):
+        with server.connect() as conn:
+            first = contests.wallet(conn, 1, self.day + 100, present=True)
+            self.assertEqual(first['remaining_cents'], 2000000)
+            self.assertTrue(first['hourGranted'])
+            self.assertTrue(first['hourBonusSplash'])
+            self.assertFalse(first['hourBonusPending'])
+            hour_grant = conn.execute('SELECT source,credits FROM contest_hour_grants').fetchone()
+            self.assertEqual((hour_grant['source'], hour_grant['credits']), ('presence', 10000))
+            self.assertEqual(conn.execute('SELECT source FROM contest_day_grants').fetchone()['source'], 'signup')
+            again = contests.wallet(conn, 1, self.day + 200, present=True)
+            self.assertFalse(again['hourBonusSplash'])
+            self.assertEqual(again['remaining_cents'], 2000000)
 
     def test_first_play_unlocks_hourly_grant(self):
         with server.connect() as conn:
@@ -57,6 +72,7 @@ class ContestTest(unittest.TestCase):
             self.assertEqual(wallet['remaining_cents'], 500000)
             self.assertEqual(wallet['playedHours'], 1)
             self.assertFalse(wallet['hourBonusPending'])
+            self.assertEqual(conn.execute("SELECT source FROM contest_hour_grants WHERE starts_at=?", (self.day,)).fetchone()[0], 'play')
             self.assertEqual(conn.execute("SELECT daily_id IS NOT NULL FROM contest_entries WHERE prediction_id='first'").fetchone()[0], 1)
 
     def test_cannot_spend_beyond_daily_plus_unlocked_hours(self):
@@ -89,14 +105,14 @@ class ContestTest(unittest.TestCase):
             self.assertEqual(wallet['grant_cents'], 3000000)
 
     def test_skipping_hours_still_unlocks_bonus_on_first_prediction_back(self):
-        """Play hour 0, skip hour 1, return in hour 3 — first bet still earns that hour's 10k."""
+        """Play hour 0, skip idle hours, return later — keep playing still earns that hour's 10k."""
         with server.connect() as conn:
             self.entry(conn, 'hour-zero', cost=50000, payout=0)
             skipped = contests.wallet(conn, 1, self.day + 2 * 3600)
             self.assertEqual(skipped['playedHours'], 1)
             self.assertTrue(skipped['hourBonusPending'])
             self.assertEqual(skipped['remaining_cents'], 1950000)
-            # First prediction after a gap unlocks hour 3's grant (daily 10k + two hourly 10k).
+            # First prediction after a gap earns hour 3's grant (daily 10k + two hourly 10k).
             self.entry(conn, 'hour-three', start=self.day + 3 * 3600, cost=1000000, payout=0)
             back = contests.wallet(conn, 1, self.day + 3 * 3600 + 60)
             self.assertEqual(back['playedHours'], 2)
@@ -107,6 +123,38 @@ class ContestTest(unittest.TestCase):
             idle = contests.wallet(conn, 1, self.day + 4 * 3600)
             self.assertTrue(idle['hourBonusPending'])
             self.assertEqual(idle['remaining_cents'], 1950000)
+
+    def test_prior_day_session_activity_earns_next_daily_grant(self):
+        with server.connect() as conn:
+            conn.execute(
+                "INSERT INTO sessions(token_hash,user_id,csrf,expires_at,last_seen_at) VALUES('seen',1,'csrf',?,?)",
+                (self.day + 90000, self.day + 100))
+            next_day = contests.wallet(conn, 1, self.day + 86400, present=True)
+            self.assertTrue(next_day['dailyBonusEligible'])
+            self.assertEqual(next_day['remaining_cents'], 2000000)
+            self.assertEqual(conn.execute('SELECT source FROM contest_day_grants WHERE starts_at=?', (self.day + 86400,)).fetchone()[0], 'activity')
+
+    def test_end_of_day_resets_accounts_and_finalizes_daily_top_ten(self):
+        with server.connect() as conn:
+            for uid in (1, 2, 3):
+                self.entry(conn, f'day-{uid}', user=uid, cost=100000, payout=200000 if uid == 1 else (50000 if uid == 2 else 0))
+            reset = contests.end_of_day(conn, self.day + 86400 + 30)
+            self.assertTrue(reset['accounts_reset'])
+            self.assertTrue(reset['finalized'])
+            self.assertEqual(reset['participants'], 3)
+            self.assertEqual(reset['day_starts_at'], self.day)
+            row = conn.execute('SELECT finalized,participants FROM contest_day_resets WHERE starts_at=?', (self.day,)).fetchone()
+            self.assertEqual((row['finalized'], row['participants']), (1, 3))
+            board = contests.dashboard(conn, 1, self.day + 86400 + 60)
+            # Dashboard is read-only: new GMT day shows the daily 10k until a presence heartbeat.
+            self.assertEqual(board['wallet']['remaining_cents'], 1000000)
+            self.assertEqual(board['previousDaily']['state'], 'final')
+            self.assertEqual([row['user_id'] for row in board['previousDaily']['leaders']], [1, 2, 3])
+            self.assertEqual(board['previousDaily']['winners'][0]['user_id'], 1)
+            self.assertEqual(board['dayReset']['finalized'], 1)
+            self.assertLessEqual(len(board['previousDaily']['leaders']), contests.LEADERBOARD_LIMIT)
+            live = contests.wallet(conn, 1, self.day + 86400 + 60, present=True)
+            self.assertEqual(live['remaining_cents'], 2000000)
 
     def test_winnings_can_be_reused_same_day(self):
         with server.connect() as conn:
@@ -366,8 +414,9 @@ class ContestHTTPTest(unittest.TestCase):
         self.assertEqual(self.request('GET', '/api/contests')[0], 401)
         _, initial, cookie = self.request('POST', '/api/signup', {'confirmPassword': 'pass-123', 'signupCode': '777', 'name': 'Player', 'email': 'contest@example.com', 'password': 'pass-123'})
         initial = self.request('GET', '/api/account', cookie=cookie)[1]
-        self.assertEqual(initial['contestWallet']['remaining_cents'], 1000000)
-        self.assertTrue(initial['contestWallet']['hourBonusPending'])
+        self.assertEqual(initial['contestWallet']['remaining_cents'], 2000000)
+        self.assertTrue(initial['contestWallet']['hourGranted'])
+        self.assertFalse(initial['contestWallet']['hourBonusPending'])
         csrf = initial['csrf']
         now = int(server.time.time()) // 3600 * 3600 + 120
         start = now // 3600 * 3600

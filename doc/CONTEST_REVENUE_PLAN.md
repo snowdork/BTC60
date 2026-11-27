@@ -7,11 +7,11 @@ context; launch countries/states and participant ages remain undecided.
 ## Implemented now
 
 The app includes UTC daily and hourly contests. Signup day starts with 10,000
-credits; afterward the daily 10,000 requires prior-GMT-day contest activity. The
-first prediction in a GMT hour unlocks another 10,000 for that hour.
+credits; at 00:00 GMT the daily 10,000 requires activity in the prior 24 hours.
+Each GMT hour awards another 10,000 while the player is logged on and active.
 There is no fixed per-prediction stake cap beyond available balance. Provisional
-leaderboards, immutable final rankings, shared first-place winners, and prize
-records apply to both periods.
+top-10 leaderboards, immutable final rankings, shared first-place winners, and
+prize records apply to both periods.
 
 Settled payouts return to the shared daily balance and can be reused that day.
 Scores are settled net credits. Daily winners are declared after 00:00 GMT once

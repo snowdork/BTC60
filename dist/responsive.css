@@ -284,7 +284,7 @@ button,a,input{touch-action:manipulation}
 
 /* Dialogs remain usable with the phone keyboard and browser bars visible. */
 .terminal-page:has(dialog[open]){overflow:hidden}
-#prediction-dialog,#review-dialog,#rules-dialog{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:64px}
+#prediction-dialog,#review-dialog,#rules-dialog,#announce-dialog{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:64px}
 #prediction-dialog .prediction-popup-header{position:sticky;top:-16px;z-index:2;background:var(--surface);padding-block:4px}
 @media(pointer:coarse){.segment-action,.ticket .stake-presets button,.review-actions button{min-height:44px}}
 @media(max-width:600px){

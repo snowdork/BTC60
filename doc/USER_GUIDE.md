@@ -23,15 +23,15 @@ linked: sign in to the existing account, then complete the Google-link step.
 Google-only accounts return using Google. Password registration checks email
 format but does not verify mailbox ownership.
 
-Signup day starts with **10,000 contest credits**. After that, the daily
-**10,000-credit** grant requires at least one contest prediction on the **prior
-GMT day**—skip a day and the next day's daily bonus is withheld. The first
-prediction in a GMT hour unlocks another **10,000 credits** for that hour
-(hourly unlocks still work after a skipped day). Credits are shared across all
-coins and intervals. Unused credits do not carry past 00:00 GMT. Accounts and
-predictions belong to the installation where you registered; local and VPS
-databases are separate. Refreshing or restarting the app preserves them when its
-data volume is retained.
+Signup day starts with **10,000 contest credits**. At 00:00 GMT the daily
+**10,000-credit** grant requires activity in the prior 24 hours—skip a day and
+the next day's daily bonus is withheld. Each GMT hour awards another
+**10,000 credits** while you are logged on and active (a prediction also earns
+that hour; hourly grants still work after a skipped day). Credits are shared
+across all coins and intervals. Unused credits do not carry past 00:00 GMT.
+Accounts and predictions belong to the installation where you registered; local
+and VPS databases are separate. Refreshing or restarting the app preserves them
+when its data volume is retained.
 
 For a local installation, use the URL printed by
 [local setup](../deploy/SETUP.md#local-testing) (default
@@ -161,8 +161,8 @@ network retries are not proof that a new order is needed.
 
 For example, 10 credits at a quote of 0.70 credits buys about 14.285714 shares.
 A win returns 14.29 credits; a loss returns zero. Winning payouts round upward
-to the next hundredth of a credit. Settled returns can be reused during the same
-hour, subject to the 1,000-credit limit per prediction.
+to the next hundredth of a credit. Settled returns can be reused the same day
+within your available balance.
 
 ## Results and portfolio
 
@@ -183,14 +183,13 @@ result; it does not turn a pending prediction into a loss.
 
 ## Contests
 
-Signup day starts with 10,000 credits. After that, the daily 10,000-credit grant
-requires at least one contest prediction on the prior GMT day. Place a prediction
-to unlock that hour's 10,000-credit bonus; play again in a later hour to unlock
-that hour too. Skipping hours is fine—your first prediction after a gap still
-earns the hourly bonus. Skipping an entire day forfeits the next day's daily
-grant (hourly unlocks still work). Unused credits do not carry past 00:00 GMT.
-Late payouts return to the shared daily pool. Contest scores reflect settled net
-profit/loss; pending entries keep a period provisional. Hourly and daily winners
+Signup day starts with 10,000 credits. At 00:00 GMT the daily 10,000-credit
+grant requires activity in the prior 24 hours. Stay logged on and active to earn
+each hour's 10,000-credit bonus (a prediction also earns that hour). Skipping an
+entire day forfeits the next day's daily grant (hourly grants still work).
+Unused credits do not carry past 00:00 GMT. Late payouts return to the shared
+daily pool. Contest scores reflect settled net profit/loss; pending entries keep
+a period provisional. Public boards show the top 10. Hourly and daily winners
 appear only after all of that period's entries settle, and equal scores share the
 same rank.
 
@@ -239,7 +238,7 @@ feed disconnects; an open play requires fresh data before Predict is enabled.
 | Price unavailable, stale or disconnected | Wait for automatic retries and a fresh quote. Check your connection if it persists. |
 | Starting benchmark unavailable / awaiting settlement | Exact minute history is missing; the server retries. Logging out or creating a new account does not repair provider data. |
 | Too late to place | Choose a currently open interval and review a new prediction. |
-| Insufficient credits | Reduce the stake or wait for current-hour returns or the next hourly reset. |
+| Insufficient credits | Reduce the stake or wait for settled returns or the next hourly presence grant. |
 | Uncertain submission after a timeout | Refresh history and inspect saved predictions before trying again. |
 | Site unavailable after maintenance | Wait for the app to return, then refresh. Contact the administrator if it persists. |
 

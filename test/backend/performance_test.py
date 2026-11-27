@@ -157,13 +157,14 @@ class ResourceTest(unittest.TestCase):
                     result = contests.dashboard(conn, 250, now)
                     conn.row_factory = sqlite3.Row
                     actual = next(item for item in result['contests'] if item['id'] == period['id'])
-                    self.assertEqual(actual['leaders'], expected[:100])
+                    self.assertEqual(actual['leaders'], expected[:contests.LEADERBOARD_LIMIT])
                     self.assertEqual(actual['mine'], next((row for row in expected if row['user_id'] == 250), None))
                     self.assertEqual(actual['winners'], [row for row in expected if row['rank'] == 1])
                     self.assertEqual(actual['winnerCount'], winner_count)
                     self.assertEqual(actual['participants'], len(expected))
                     if winner_count == 1:
-                        self.assertEqual(len(materialized), 101)
+                        # Top 10 leaders plus the out-of-board personal rank lookup.
+                        self.assertEqual(len(materialized), contests.LEADERBOARD_LIMIT + 1)
                     self.assertIsNone(contests.dashboard_standings(conn, period, 999)['mine'])
 
     def test_failed_settlement_benchmark_is_requested_once_per_pass_and_retried(self):

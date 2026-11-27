@@ -228,9 +228,9 @@ live feed.
 | `test/frontend/market-detail.test.js` | Interval default, view controls and double-click shortcuts, exact interval/past-hour returns, interactive-control guards, cleared and explicit duration highlights, exact selected starts, range-history cancellation/retry, saved execution tags, summary arrows and history across durations, missing candles, minute rollover, and upcoming intervals. |
 | `test/frontend/app.test.js` | Segment selection events and popups, pending/upcoming placeholders, stable DOM writes, disconnected live comparisons, winner badges, per-prediction budgets, and pending countdowns that skip settled history and clear after settlement/logout. |
 | `test/frontend/market-model.test.js`, `test/frontend/portfolio-model.test.js` | Interval layout, Up/Down outcomes, probability and volatility calculations, cutoff rules, credit limits, payout rounding, settled P/L and numeric history sorting. |
-| `test/frontend/community.test.js`, `test/frontend/contests.test.js`, `test/frontend/sponsor.test.js` | Community polling recovery, hourly score states, contest history and lookup, pending resets, safe sponsor links and absent/failed sponsor configuration. |
-| `server_test.py` | Exact-minute benchmark cache reuse, wider-window bounded recovery, malformed/truncated responses, permanent provider rejection and closed HTTP error streams, HTTP accounts, signup code, password changes, CSRF/origin/proxy/cookie rules, credit cap, idempotent predictions, settlement, health, catalog, community, protected pages and static allowlist/compression/HEAD. |
-| `contests_test.py` | Daily 10k + play-to-earn hourly 10k wallet, skip-hour unlocks, concurrent spending, reusable winnings, day/hour boundaries, daily winners, finalization, ties, history, migration, gift-card pools and private-reference isolation. |
+| `test/frontend/community.test.js`, `test/frontend/contests.test.js`, `test/frontend/sponsor.test.js`, `test/frontend/splash.test.js` | Community polling recovery, hourly score states, contest history and lookup, pending resets, safe sponsor links and absent/failed sponsor configuration, and hourly/settlement splash queue behavior. |
+| `server_test.py` | Exact-minute benchmark cache reuse, wider-window bounded recovery, malformed/truncated responses, permanent provider rejection and closed HTTP error streams, HTTP accounts, signup code, password changes, CSRF/origin/proxy/cookie rules, credit grants, idempotent predictions, settlement, health, catalog, community, protected pages and static allowlist/compression/HEAD. |
+| `contests_test.py` | Presence-based daily/hourly 10k wallet, end-of-day resets, top-10 boards, concurrent spending, reusable winnings, day/hour boundaries, daily winners, finalization, ties, history, gift-card pools and private-reference isolation. |
 | `categories_test.py` | Idempotent catalog migrations, ten-coin upgrades, custom-capacity preservation, and preservation of legacy simulated settlement sources. |
 | `odds_test.py` | Browser/server parity, volatility response, calibration, settlement horizon, resumable/deduplicated history downloads and closed error responses on retries/exhaustion. |
 | `live_oil_test.py`, `oilprice_api_test.py`, `weather_test.py` | Provider timestamps, exact observation boundaries, unavailable/stale/mismatched data, credential/error handling and dormant category behavior. These tests do not enable Oil or Weather trading. |
@@ -259,19 +259,24 @@ depend on the wall clock being outside the last 5 seconds of the hour.
 
 ## Credit limits
 
-Signup starts with a 10,000-credit GMT-day grant (`remaining_cents == 1_000_000`,
-`dailyBonusEligible == true`, `hourBonusPending == true`). After signup day, the
-daily grant requires prior-GMT-day contest activity (`dailyBonusEligible`). The
-first prediction in a GMT hour unlocks another 10,000 credits before the debit.
-Skipping hours is allowed; skipping an entire day forfeits the next daily grant
-while hourly unlocks still work. There is no fixed per-order cap; budgets below
-1 credit are rejected, and overspending the available grant pool is rejected
-without creating a prediction.
+Signup starts with a 10,000-credit GMT-day grant. A signed-in **present** account
+poll (session seen within the active window) awards the current hour's 10,000 as
+well (`remaining_cents == 2_000_000`, `hourGranted == true`, `hourBonusSplash` on
+the first presence grant of that hour). Idle dashboard polls must stay read-only
+under the writer lock—use `present=False` when asserting no grant write.
+After signup day, the daily grant at 00:00 GMT requires activity in the prior
+24 hours (`dailyBonusEligible`). Stay logged on and active, or place a
+prediction, to earn each hour's 10,000. Skipping an entire day forfeits the next
+daily grant while hourly presence/play grants still work. There is no fixed
+per-order cap; budgets below 1 credit are rejected, and overspending the
+available grant pool is rejected without creating a prediction.
 
 In the browser, MAX uses the spendable balance including a pending hourly unlock
-when the current hour has not been played yet. Confirm account/portfolio values
+when the current hour has not been granted yet. Confirm account/portfolio values
 show credits while live crypto prices and settlement benchmarks still show USD.
-Existing amounts are preserved in hundredths of a credit.
+Existing amounts are preserved in hundredths of a credit. Hourly grant and
+win/lose settlement splash screens are covered by `splash.test.js` and contest
+frontend tests.
 
 The HTTP regression assertions use `contestWallet.remaining_cents` and
 `contestWallet.spent_cents` for new orders. A successful contest prediction must
@@ -279,8 +284,9 @@ not debit the legacy `user.balance_cents` practice balance. Replaying the same
 request ID must preserve both the wallet and the single saved prediction. Winning
 payouts are checked once, losing payouts are zero, and settlement is user-scoped.
 
-Contest tests cover daily/hourly grants, skip-hour unlocks, concurrent entries,
-UTC day/hour rollover, daily winner finalization, ties, prize allocation retries,
+Contest tests cover presence grants, end-of-day resets (`contest_day_resets`),
+top-10 hourly/daily boards (`LEADERBOARD_LIMIT=10`), concurrent entries, UTC
+day/hour rollover, daily winner finalization, ties, prize allocation retries,
 and private-reference isolation. External gift-card delivery is not implemented.
 Gift cards are the only supported prize type; tests reject other types on both
 new and existing database schemas.
@@ -445,18 +451,20 @@ use two disposable accounts and confirm:
 
 1. The terminal uses contests only. There is no play mode selector, and the API
    rejects new practice predictions.
-2. Signup shows C$ 10,000. A first 600-credit contest entry leaves 19,400 after
-   the hourly unlock. Settled payouts refill the shared daily balance. MAX
-   reflects available balance (including a pending hourly unlock before the first
-   play of the hour); overspending through the API is rejected.
+2. Signup shows C$ 10,000. An active signed-in session also receives the current
+   hour's 10,000 (C$ 20,000 before spending). A first 600-credit contest entry
+   leaves 19,400. Settled payouts refill the shared daily balance. MAX reflects
+   available balance (including a pending hourly unlock before the first grant of
+   the hour); overspending through the API is rejected. Confirm the hourly
+   congrats splash on first grant and win/lose settlement splash with sprinkles.
 3. The portfolio displays contest history and the current daily balance.
-4. Closed hourly and daily periods show final winners only after all entries
-   settle; ties retain equal rank. Old practice predictions never appear.
-5. At 00:00 GMT a player who predicted on the prior GMT day receives a fresh
-   10,000 daily grant; a skipped day forfeits that grant while hourly unlocks
-   still work. Playing again in a later hour unlocks that hour's 10,000 even after
-   skipped hours. Late payouts return to the shared daily pool. Final first-place
-   results display the Winner trophy in Last hour. Verify Last hour, daily winners,
+4. Closed hourly and daily periods show the **top 10** after all entries settle;
+   ties retain equal rank. Old practice predictions never appear.
+5. At 00:00 GMT a player active in the prior 24 hours receives a fresh 10,000
+   daily grant; a skipped day forfeits that grant while hourly presence grants
+   still work. Staying logged on into a later hour awards that hour's 10,000.
+   Late payouts return to the shared daily pool. Final first-place results
+   display the Winner trophy in Last hour. Verify Last hour, daily winners,
    older history pages, and a GMT date/hour lookup.
 6. Sponsor configuration renders a labeled HTTPS link. With no configuration or
    a failed sponsor request, the game remains usable and no banner is inserted.

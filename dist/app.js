@@ -25,7 +25,7 @@
   const /** Update a DOM text node only when the displayed value changes. */ setText=(element,value)=>{if(element.textContent!==value)element.textContent=value;};
   let market=markets.find(m=>m.id==='15-2'),side=null,review=null,initialMarketChosen=false,submitting=false,budgetMarketKey=null;
   const /** Return the signed-in account balance in credits or the initial preview balance. */ balance=()=>account.user?(account.contestWallet?.remaining_cents||0)/100:initialBalance;
-  /** Limit each prediction by the spendable contest balance (daily grant plus unlocked hourly grants). */ function budgetAvailable(){
+  /** Limit each prediction by the spendable contest balance (daily plus any still-pending hourly grant). */ function budgetAvailable(){
     const wallet=account.contestWallet;
     const bonus=account.user&&wallet?.hourBonusPending?Number(wallet.hourBonusCredits)||0:0;
     return Math.max(0,balance()+bonus);

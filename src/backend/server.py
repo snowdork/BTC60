@@ -56,13 +56,9 @@ LOG = logging.getLogger(__name__)
 PUBLIC_ASSETS = {
     'assets/previews/interval-playfield.png',
     'assets/previews/prediction-playfield.png',
-    'assets/previews/welcome-splash.png',
-    'assets/backgrounds/hourly-markets.webp',
     'assets/backgrounds/icy-coins-color.webp',
-    'assets/backgrounds/sea-islands.webp',
     'assets/backgrounds/tropical-markets.webp',
     'assets/backgrounds/markets-horizon.webp',
-    'assets/backgrounds/playfield.webp',
     'assets/brand/p60-mark.svg',
     'assets/fonts/manrope-latin.woff2',
     'assets/fonts/space-grotesk-latin.woff2',
@@ -74,6 +70,7 @@ PUBLIC_FILES = {
     'password.html', 'password.js',
     'contests.html', 'contests.js', 'contests.css', 'sponsor.js',
     'account.js',
+    'splash.css', 'splash.js',
     'app.js', 'segment-card.js',
     'auth.css',
     'auth.js', 'google-onboarding.js', 'google-link.html',
@@ -307,7 +304,8 @@ def initialize():
         CREATE INDEX IF NOT EXISTS signup_events_time ON signup_events(created_at);
         CREATE TABLE IF NOT EXISTS sessions (
           token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
-          csrf TEXT NOT NULL, expires_at INTEGER NOT NULL);
+          csrf TEXT NOT NULL, expires_at INTEGER NOT NULL,
+          last_seen_at INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS predictions (
           id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), request_id TEXT NOT NULL,
           coin TEXT NOT NULL REFERENCES coins(symbol), market_id TEXT NOT NULL, side TEXT NOT NULL CHECK(side IN ('up','down')),
@@ -331,10 +329,10 @@ def initialize():
         CREATE INDEX IF NOT EXISTS predictions_due ON predictions(ends_at);
         CREATE INDEX IF NOT EXISTS predictions_user_window ON predictions(user_id,coin,starts_at,ends_at);
         CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
+        CREATE INDEX IF NOT EXISTS sessions_user_seen ON sessions(user_id,last_seen_at);
+        CREATE INDEX IF NOT EXISTS sessions_active ON sessions(expires_at,last_seen_at);
         ''')
         contests.initialize(conn)
-        if 'last_seen_at' not in {row['name'] for row in conn.execute('PRAGMA table_info(sessions)')}:
-            conn.execute('ALTER TABLE sessions ADD COLUMN last_seen_at INTEGER NOT NULL DEFAULT 0')
         if seed_coins:
             for coin in json.loads((SEEDS / 'coins.seed.json').read_text()):
                 conn.execute('INSERT INTO coins(symbol,name,product,precision,demo_base,icon,enabled,sort_order) VALUES(?,?,?,?,?,?,?,?)', (coin['symbol'],coin['name'],coin['product'],coin['precision'],coin['demoBase'],coin['icon'],int(coin['enabled']),coin['sortOrder']))
@@ -663,15 +661,17 @@ def settle_due(user_id=None):
             _settle_due(user_id)
             with connect() as conn:
                 now = int(time.time())
+                # Idle polls stay read-only while entries are pending; finalize + EOD only when ready.
                 if contests.ready_to_finalize(conn, now):
                     conn.execute('BEGIN IMMEDIATE')
                     contests.finalize(conn, now)
+                    contests.end_of_day(conn, now)
         finally:
             SETTLE_LOCK.release()
 
 
 def settlement_worker():
-    """Retry pending settlements continuously, logging failures without terminating the worker."""
+    """Retry pending settlements and end-of-day resets continuously without terminating the worker."""
     while True:
         try:
             settle_due()
@@ -766,7 +766,9 @@ class Handler(SimpleHTTPRequestHandler):
         with connect() as conn:
             user = conn.execute('SELECT id,name,email,balance_cents FROM users WHERE id=?', (session['user_id'],)).fetchone()
             positions = [dict(row) for row in conn.execute("SELECT p.*,CASE WHEN ce.prediction_id IS NULL THEN 'practice' ELSE 'contest' END AS mode,i.category,i.name AS instrument_name,i.unit,ps.provider AS pricing_source,s.close_price,s.outcome,s.payout_cents,s.settled_at,s.source FROM predictions p LEFT JOIN contest_entries ce ON ce.prediction_id=p.id JOIN coins i ON i.symbol=p.coin LEFT JOIN prediction_sources ps ON ps.prediction_id=p.id LEFT JOIN settlements s ON s.prediction_id=p.id WHERE p.user_id=? ORDER BY p.created_at DESC", (session['user_id'],))]
-            contest_wallet = contests.wallet(conn, session['user_id'])
+            # Account heartbeats record GMT-day resets and award the current hour's 10k presence bonus.
+            contests.end_of_day(conn)
+            contest_wallet = contests.wallet(conn, session['user_id'], present=True)
             last_hour = contests.last_hour_score(conn, session['user_id'])
             last_day = contests.last_day_score(conn, session['user_id'])
         return {'user': dict(user), 'csrf': session['csrf'], 'predictions': positions, 'contestWallet': contest_wallet, 'lastHourContest': last_hour, 'lastDayContest': last_day}
@@ -817,8 +819,11 @@ class Handler(SimpleHTTPRequestHandler):
             now = int(time.time())
             with connect() as conn:
                 total = conn.execute('SELECT count(*) FROM users').fetchone()[0]
-                active = conn.execute('SELECT count(DISTINCT user_id) FROM sessions WHERE expires_at>? AND last_seen_at>=?', (now, now - 300)).fetchone()[0]
-            return self.reply(200, {'users': total, 'activeUsers': active, 'activeWindowSeconds': 300})
+                active = conn.execute(
+                    'SELECT count(DISTINCT user_id) FROM sessions WHERE expires_at>? AND last_seen_at>=?',
+                    (now, now - contests.ACTIVE_WINDOW_SECONDS)).fetchone()[0]
+            return self.reply(200, {'users': total, 'activeUsers': active,
+                                    'activeWindowSeconds': contests.ACTIVE_WINDOW_SECONDS})
         if path == '/api/categories':
             with connect() as conn:
                 categories = [dict(row) for row in conn.execute('SELECT c.*,count(i.symbol) AS instrumentCount FROM categories c LEFT JOIN coins i ON i.category=c.id AND i.enabled=1 GROUP BY c.id ORDER BY c.sort_order,c.id')]
