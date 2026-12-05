@@ -17,8 +17,16 @@
   let sourceCandles=null,extraCandles=null,mergedCandles=[];
   let cardFields=new WeakMap();
   let predictionSource=null,predictionUser=null;
+  let plotSamples=[],plotRange=null,hoverKey='';
   const predictionIndex=new Map();
   const /** Identify saved orders by their coin, market and exact absolute boundaries. */ predictionKey=(coin,id,start,end)=>`${coin}:${id}:${start}:${end}`;
+  const /** Format a UTC clock label for chart hover readouts. */ clock=t=>new Date(t).toISOString().slice(11,19);
+  /** Hide the hover crosshair and price readout. */
+  function clearHover(){
+    attribute($('play-hover-x'),'visibility','hidden');
+    attribute($('play-hover-tip'),'visibility','hidden');
+    set($('play-chart-tooltip'),'hidden',true);
+  }
   /** Reuse the merged history until either source is replaced. */
   function playCandles(cached){
     const source=model.candles,extra=cached?.rows;
@@ -177,11 +185,38 @@
     const ready=model.dataStatus(model,selected,Date.now(),{allowLocked:true}).ready;
     const chance=selected.status==='open'&&(ready||model.feedMode==='demo')?model.estimateChances(selected,model.spot,now,model.volatility):null;
     const timelineLive=!model.isHistorical&&quoteFresh?{t:model.priceUpdatedAt,price:model.spot}:null;
-    const timeline=model.minutePlot(candles,selected.startsAt,selected.endsAt,now,timelineLive,model.secondPoints);
+    const benchmarks=Number.isFinite(selected.strike)?{strike:selected.strike,close:completed?selected.close:null}:null;
+    const timeline=model.minutePlot(candles,selected.startsAt,selected.endsAt,now,timelineLive,model.secondPoints,benchmarks);
+    plotSamples=timeline.samples||[];
+    plotRange=plotSamples.length&&Number.isFinite(timeline.low)&&Number.isFinite(timeline.high)
+      ?{start:selected.startsAt,end:selected.endsAt,low:timeline.low,high:timeline.high}:null;
+    const nextHoverKey=`${model.coin.symbol}:${selected.startsAt}:${selected.endsAt}`;
+    if(nextHoverKey!==hoverKey){hoverKey=nextHoverKey;clearHover();}
     window.PredictMinuteTrend.render($('play-minute-heatmap'),{candles,startsAt:selected.startsAt,endsAt:selected.endsAt,now,historical:model.isHistorical,label:'this interval'});
     attribute($('play-up'),'d',timeline.up);attribute($('play-down'),'d',timeline.down);attribute($('play-line'),'d',timeline.line);
     attribute($('play-tip'),'visibility',timeline.tip?'visible':'hidden');
     if(timeline.tip){attribute($('play-tip'),'cx',timeline.tip.x);attribute($('play-tip'),'cy',timeline.tip.y);}
+    const startGuide=timeline.guides?.find(g=>g.kind==='start'),closeGuide=timeline.guides?.find(g=>g.kind==='close');
+    attribute($('play-start-guide'),'visibility',startGuide?'visible':'hidden');
+    attribute($('play-close-guide'),'visibility',closeGuide?'visible':'hidden');
+    if(startGuide)attribute($('play-start-guide'),'d',startGuide.path);
+    if(closeGuide)attribute($('play-close-guide'),'d',closeGuide.path);
+    set($('play-start-label'),'hidden',!startGuide);
+    set($('play-close-label'),'hidden',!closeGuide);
+    if(startGuide){
+      set($('play-start-label'),'textContent',`Start ${price(startGuide.price)}`);
+      set($('play-start-label').style,'top',`${startGuide.y/130*100}%`);
+    }
+    if(closeGuide){
+      const direction=completed?model.outcome(selected.strike,selected.close):'';
+      set($('play-close-label'),'textContent',`Close ${price(closeGuide.price)}`);
+      set($('play-close-label').style,'top',`${closeGuide.y/130*100}%`);
+      set($('play-close-label').dataset,'direction',direction);
+      attribute($('play-close-guide'),'data-direction',direction);
+    }else{
+      set($('play-close-label').dataset,'direction','');
+      attribute($('play-close-guide'),'data-direction','');
+    }
     const cursor=Math.max(0,Math.min(1000,(now-intervals[0].startsAt)/(minutes*60000)*1000));
     set($('play-cursor'),'hidden',selected.status!=='open');
     set($('play-cursor').style,'left',`${cursor/10}%`);
@@ -265,9 +300,46 @@
   $('play-previous').addEventListener('click',()=>move(-1));
   $('play-next').addEventListener('click',()=>move(1));
   $('play-live').addEventListener('click',()=>{selectedStart=null;if(model.isHistorical)$('current-hour').click();render(true);});
-  window.addEventListener('coin-change',()=>{cancelHistory();historyCache.clear();selectedStart=null;render(true);});
+  /** Find the plotted sample nearest to a chart x coordinate. */
+  function nearestSample(viewX){
+    if(!plotRange||!plotSamples.length)return null;
+    const target=plotRange.start+Math.min(1,Math.max(0,viewX/1000))*(plotRange.end-plotRange.start);
+    let best=plotSamples[0],bestDistance=Math.abs(best.t-target);
+    for(let i=1;i<plotSamples.length;i++){
+      const distance=Math.abs(plotSamples[i].t-target);
+      if(distance<bestDistance){best=plotSamples[i];bestDistance=distance;}
+    }
+    return best;
+  }
+  /** Show the price and UTC time under the pointer. */
+  function updateHover(event){
+    const chart=$('play-chart'),bounds=chart.getBoundingClientRect?.();
+    if(!bounds||!bounds.width||!plotRange||!plotSamples.length){clearHover();return;}
+    const viewX=((event.clientX-bounds.left)/bounds.width)*1000;
+    const sample=nearestSample(viewX);
+    if(!sample){clearHover();return;}
+    const span=plotRange.end-plotRange.start,scale=plotRange.high-plotRange.low;
+    if(!(span>0)||!(scale>0)){clearHover();return;}
+    const x=((sample.t-plotRange.start)/span)*1000;
+    const y=116-(sample.price-plotRange.low)/scale*102;
+    attribute($('play-hover-x'),'visibility','visible');
+    attribute($('play-hover-x'),'x1',x.toFixed(3));
+    attribute($('play-hover-x'),'x2',x.toFixed(3));
+    attribute($('play-hover-tip'),'visibility','visible');
+    attribute($('play-hover-tip'),'cx',x.toFixed(3));
+    attribute($('play-hover-tip'),'cy',y.toFixed(3));
+    const tooltip=$('play-chart-tooltip');
+    set(tooltip,'hidden',false);
+    set(tooltip,'textContent',`${clock(sample.t)} UTC · ${price(sample.price)}`);
+    set(tooltip.style,'left',`${Math.min(Math.max((x/1000)*100,8),92)}%`);
+    set(tooltip.style,'top',`${Math.min(Math.max(y/130*100,8),88)}%`);
+  }
+  $('play-chart').addEventListener('pointermove',updateHover);
+  $('play-chart').addEventListener('pointerleave',clearHover);
+  $('play-chart').addEventListener('pointerdown',updateHover);
+  window.addEventListener('coin-change',()=>{cancelHistory();historyCache.clear();selectedStart=null;clearHover();render(true);});
   showDetail(true);
   ['btc-market-update','btc-price-update','btc-chances-update'].forEach(name=>window.addEventListener(name,()=>render()));
   window.addEventListener('account-update',()=>{predictionSource=null;render();});
-  window.addEventListener('pagehide',cancelHistory);
+  window.addEventListener('pagehide',()=>{cancelHistory();clearHover();});
 })();

@@ -187,3 +187,19 @@ test('minute plots reject malformed and unaligned candles rather than inventing 
  assert.equal(plot.count,1);assert.equal(plot.tip.price,104);
  assert.equal((plot.line.match(/M/g)||[]).length,1);assert.doesNotMatch(plot.line,/L/);
 });
+
+test('settlement benchmarks pin the line endpoints and expose price guides',()=>{
+ const {minutePlot}=require('../../src/frontend/market-model.js');
+ const candles=[[-60,99,101,100,100],[0,98,110,100,108],[60,90,112,108,95]];
+ const drifting=minutePlot(candles,0,120000,120000);
+ assert.equal(drifting.samples[0].price,100);
+ assert.equal(drifting.tip.price,95);
+ const pinned=minutePlot(candles,0,120000,120000,null,[],{strike:100,close:101});
+ assert.equal(pinned.samples[0].price,100);
+ assert.equal(pinned.tip.price,101);
+ assert.equal(pinned.guides.length,2);
+ assert.equal(pinned.guides[0].kind,'start');
+ assert.equal(pinned.guides[1].kind,'close');
+ assert.match(pinned.guides[0].path,/^M0,/);
+ assert.match(pinned.guides[1].path,/H1000$/);
+});

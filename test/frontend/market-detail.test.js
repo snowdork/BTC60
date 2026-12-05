@@ -15,7 +15,8 @@ function detailHarness({predictions=[],user={id:1},scriptSource=null}={}){
  const node=()=>{
  const element={dataset:tracked({}),style:tracked({setProperty(key,value){this[key]=value;}}),listeners:{},attrs:{},children:[],get ownerDocument(){return document;},
   replaceChildren(...children){this.children=children;},
-  addEventListener(name,fn){this.listeners[name]=fn;},getAttribute(k){return this.attrs[k]??null;},setAttribute(k,v){writes++;this.attrs[k]=String(v);if(k==='src')this.src=v;}};
+  addEventListener(name,fn){this.listeners[name]=fn;},getAttribute(k){return this.attrs[k]??null;},setAttribute(k,v){writes++;this.attrs[k]=String(v);if(k==='src')this.src=v;},
+  getBoundingClientRect(){return {left:0,top:0,width:1000,height:130,right:1000,bottom:130};}};
  const values={hidden:false,textContent:'',disabled:false,className:'',alt:'',src:'',innerHTML:''};
  for(const key of Object.keys(values))Object.defineProperty(element,key,{get:()=>values[key],set(value){writes++;values[key]=value;}});
  return element;
@@ -332,6 +333,27 @@ test('settled Down win stays consistent when chart candles alone would imply Up'
  assert.equal(h.field(0,'price').textContent,'$99.00');
  assert.match(h.get('detail-cards').innerHTML,/play-settlement-arrow down/);
  assert.match(h.field(0,'predictions').children[0].textContent,/↓ Down · 100\.00 credits @ 53% · Won/);
+ assert.equal(h.get('play-start-guide').attrs.visibility,'visible');
+ assert.equal(h.get('play-close-guide').attrs.visibility,'visible');
+ assert.equal(h.get('play-close-guide').attrs['data-direction'],'down');
+ assert.equal(h.get('play-start-label').hidden,false);
+ assert.equal(h.get('play-close-label').hidden,false);
+ assert.match(h.get('play-start-label').textContent,/Start \$100\.00/);
+ assert.match(h.get('play-close-label').textContent,/Close \$99\.00/);
+});
+
+test('hovering the play chart shows the price at that time',()=>{
+ const h=detailHarness();
+ h.click('play-previous');
+ assert.equal(h.get('play-chart-tooltip').hidden,true);
+ h.get('play-chart').listeners.pointermove({clientX:500,clientY:40});
+ assert.equal(h.get('play-chart-tooltip').hidden,false);
+ assert.match(h.get('play-chart-tooltip').textContent,/UTC · \$/);
+ assert.equal(h.get('play-hover-x').attrs.visibility,'visible');
+ assert.equal(h.get('play-hover-tip').attrs.visibility,'visible');
+ h.get('play-chart').listeners.pointerleave();
+ assert.equal(h.get('play-chart-tooltip').hidden,true);
+ assert.equal(h.get('play-hover-x').attrs.visibility,'hidden');
 });
 
 test('missing interval history loads on navigation and late responses cannot replace the selected graph',async()=>{
