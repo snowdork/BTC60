@@ -468,7 +468,7 @@ def exact_candle_close(candles, boundary):
     return None
 
 
-def candle_close(coin, boundary, source=None):
+def candle_close(coin, boundary, source=None, *, fresh=False):
     """Fetch the exact closing benchmark immediately before a UTC interval boundary; fail if it is unavailable."""
     record=source or instrument_source(coin)
     if record['feed']=='oilpriceapi':
@@ -480,13 +480,14 @@ def candle_close(coin, boundary, source=None):
         return candle[4]
     if record['feed']=='simulated':
         return simulated_prices.price(coin, record['demo_base'], boundary-1)
-    # Reuse only the exact completed minute for the same provider product.
-    with HISTORY_LOCK:
-        snapshots = [(key[1], candles) for key, candles in HISTORY_CACHE.items() if key[0] == record['product']]
-    for _, candles in sorted(snapshots, key=lambda item: item[0], reverse=True):
-        close = exact_candle_close(candles, boundary)
-        if close is not None:
-            return close
+    # Order-time strike/odds may reuse the volatility cache; settlement must not.
+    if not fresh:
+        with HISTORY_LOCK:
+            snapshots = [(key[1], candles) for key, candles in HISTORY_CACHE.items() if key[0] == record['product']]
+        for _, candles in sorted(snapshots, key=lambda item: item[0], reverse=True):
+            close = exact_candle_close(candles, boundary)
+            if close is not None:
+                return close
     product = urllib.parse.quote(record['product'], safe='')
     # Widen retries to bypass a cached empty narrow response, retaining the exact minute.
     for attempt, padding in enumerate((0, 120, 300)):
@@ -511,6 +512,11 @@ def candle_close(coin, boundary, source=None):
             time.sleep(0.5 * (attempt + 1))
     LOG.warning('Benchmark unavailable coin=%s product=%s minute=%s after 3 attempts', coin, record['product'], boundary - 60)
     raise ValueError('Benchmark history is unavailable. Try again shortly.')
+
+
+def settlement_close(coin, boundary, source=None):
+    """Fetch an authoritative settlement close, never reusing the volatility history cache."""
+    return candle_close(coin, boundary, source=source, fresh=True)
 
 
 def fresh_spot(coin, source=None):
@@ -634,7 +640,7 @@ def _settle_due(user_id=None):
             continue
         try:
             if key not in prices:
-                prices[key] = candle_close(p['coin'],p['ends_at'],source=source)
+                prices[key] = settlement_close(p['coin'],p['ends_at'],source=source)
             close = prices[key]
         except Exception:
             failed.add(key)

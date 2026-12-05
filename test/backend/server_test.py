@@ -641,6 +641,16 @@ class AccountsTest(unittest.TestCase):
             self.assertEqual(server.candle_close('BTC', 2700, {'feed': 'coinbase', 'product': 'BTC-USD'}), 99)
             network.assert_not_called()
 
+    def test_settlement_close_ignores_poisoned_history_cache(self):
+        from io import BytesIO
+        cached = {('BTC-USD', 3660): [[3540, 0, 0, 0, 999]]}
+        source = {'feed': 'coinbase', 'product': 'BTC-USD'}
+        with patch.dict(server.HISTORY_CACHE, cached, clear=True), patch('server.time.sleep'), patch(
+                'server.urllib.request.urlopen', return_value=BytesIO(b'[[3540,0,0,0,101]]')) as network:
+            self.assertEqual(server.candle_close('BTC', 3600, source), 999)
+            self.assertEqual(server.settlement_close('BTC', 3600, source), 101)
+            network.assert_called()
+
     def test_benchmark_retry_changes_window_preserving_target(self):
         from io import BytesIO
         with patch.dict(server.HISTORY_CACHE, {}, clear=True), patch('server.time.sleep'), patch(

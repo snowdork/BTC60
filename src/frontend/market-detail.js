@@ -36,20 +36,33 @@
     return fields.get(name);
   }
   let historyRequest=null;
+  /** Keep the prediction index aligned with the latest signed-in account snapshot. */
+  function syncPredictionIndex(){
+    const account=window.Predict60Account;
+    if(predictionSource===account?.predictions&&predictionUser===account?.user)return;
+    predictionSource=account?.predictions;predictionUser=account?.user;predictionIndex.clear();
+    for(const p of predictionUser?predictionSource||[]:[]){
+      if(p.mode!=='contest')continue;
+      const key=predictionKey(p.coin,p.market_id,p.starts_at*1000,p.ends_at*1000);
+      if(!predictionIndex.has(key))predictionIndex.set(key,[]);
+      predictionIndex.get(key).push(p);
+    }
+  }
+  /** Return contest predictions for this exact coin and interval. */
+  function predictionsFor(selected){
+    const account=window.Predict60Account;
+    syncPredictionIndex();
+    return account?.user&&model.feedMode!=='demo'?predictionIndex.get(
+      predictionKey(model.coin.symbol,selected.id,selected.startsAt,selected.endsAt))||[]:[];
+  }
+  /** Prefer frozen settlement strike/close so the card cannot disagree with Won/Lost. */
+  function settlementBenchmarks(selected){
+    const settled=predictionsFor(selected).find(p=>p.settled_at!=null&&Number.isFinite(p.strike)&&Number.isFinite(p.close_price));
+    return settled?{strike:settled.strike,close:settled.close_price}:null;
+  }
   /** Show the saved bet amount and execution percentage for this exact coin and interval. */
   function renderPredictionTags(selected,container){
-    const account=window.Predict60Account;
-    if(predictionSource!==account?.predictions||predictionUser!==account?.user){
-      predictionSource=account?.predictions;predictionUser=account?.user;predictionIndex.clear();
-      for(const p of predictionUser?predictionSource||[]:[]){
-        if(p.mode!=='contest')continue;
-        const key=predictionKey(p.coin,p.market_id,p.starts_at*1000,p.ends_at*1000);
-        if(!predictionIndex.has(key))predictionIndex.set(key,[]);
-        predictionIndex.get(key).push(p);
-      }
-    }
-    const saved=account?.user&&model.feedMode!=='demo'?predictionIndex.get(
-      predictionKey(model.coin.symbol,selected.id,selected.startsAt,selected.endsAt))||[]:[];
+    const saved=predictionsFor(selected);
     const signature=JSON.stringify(saved.map(p=>[p.id,p.side,p.cost_cents,p.cents,p.settled_at,p.outcome]));
     set(container,'hidden',!saved.length);
     if(container.dataset.signature===signature)return;
@@ -133,10 +146,12 @@
     const bounds={startsAt,endsAt:startsAt+minutes*60000};
     const key=historyKey(bounds),cached=historyCache.get(key);
     const candles=playCandles(cached);
-    intervals=[model.adjacentMarkets(minutes,anchor,now,candles)[1]];
-    const selected=intervals[0];
+    let selected=model.adjacentMarkets(minutes,anchor,now,candles)[1];
     if(historyRequest&&historyRequest.key!==key)cancelHistory();
     ensureHistory(selected,candles);
+    const selectedSettlement=selected.status==='settled'?settlementBenchmarks(selected):null;
+    if(selectedSettlement)selected={...selected,strike:selectedSettlement.strike,close:selectedSettlement.close};
+    intervals=[selected];
     const completed=selected.status==='settled'&&Number.isFinite(selected.strike)&&Number.isFinite(selected.close);
     const state=selected.status==='queued'?'upcoming':selected.status==='settled'?(completed?'completed':'pending'):'live';
     set($('market-detail').dataset,'state',state);

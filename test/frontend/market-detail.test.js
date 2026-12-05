@@ -310,6 +310,30 @@ test('completed arrows appear only with confirmed closes and follow corrected re
  assert.equal(((h.field(0,'movement').textContent+h.field(0,'summary').textContent).match(/%/g)||[]).length,1);
 });
 
+test('settled prediction prices override chart candles so Won/Lost cannot disagree with the card',()=>{
+ const start=Date.UTC(2026,10,2,17,0)/1000;
+ const h=detailHarness({predictions:[{id:'lost-down',mode:'contest',coin:'BTC',market_id:'15-0',starts_at:start,ends_at:start+900,side:'down',cost_cents:14339122,cents:53,strike:100,close_price:101,outcome:'up',settled_at:start+901,payout_cents:0}]});
+ const closing=h.model.candles.find(c=>c[0]===h.model.displayHour/1000+14*60);
+ closing[4]=99;
+ h.click('play-previous');
+ assert.equal(h.field(0,'summary').textContent,'↑ Up wins');
+ assert.equal(h.field(0,'strike').textContent,'$100.00');
+ assert.equal(h.field(0,'price').textContent,'$101.00');
+ assert.match(h.get('detail-cards').innerHTML,/play-settlement-arrow up/);
+ assert.match(h.field(0,'predictions').children[0].textContent,/↓ Down · 143,391\.22 credits @ 53% · Lost/);
+});
+
+test('settled Down win stays consistent when chart candles alone would imply Up',()=>{
+ const start=Date.UTC(2026,10,2,17,0)/1000;
+ const h=detailHarness({predictions:[{id:'won-down',mode:'contest',coin:'BTC',market_id:'15-0',starts_at:start,ends_at:start+900,side:'down',cost_cents:10000,cents:53,strike:100,close_price:99,outcome:'down',settled_at:start+901,payout_cents:18868}]});
+ h.click('play-previous');
+ assert.equal(h.field(0,'summary').textContent,'↓ Down wins');
+ assert.equal(h.field(0,'strike').textContent,'$100.00');
+ assert.equal(h.field(0,'price').textContent,'$99.00');
+ assert.match(h.get('detail-cards').innerHTML,/play-settlement-arrow down/);
+ assert.match(h.field(0,'predictions').children[0].textContent,/↓ Down · 100\.00 credits @ 53% · Won/);
+});
+
 test('missing interval history loads on navigation and late responses cannot replace the selected graph',async()=>{
  const h=detailHarness(),requests=[];
  h.model.candles=[];
