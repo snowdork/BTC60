@@ -193,7 +193,7 @@ class ResourceTest(unittest.TestCase):
         def response(*args, **kwargs):
             return io.BytesIO(json.dumps([]).encode())
         try:
-            with patch('server.urllib.request.urlopen', side_effect=response) as provider:
+            with patch('pricing.urllib.request.urlopen', side_effect=response) as provider:
                 with ThreadPoolExecutor(max_workers=8) as pool:
                     results = list(pool.map(lambda _: request(), range(8)))
                 self.assertEqual(results, [[]] * 8)
@@ -206,7 +206,7 @@ class ResourceTest(unittest.TestCase):
         cached = {('BENCHMARK-USD', 3600): candles}
         boundaries = [900, 1800, 2700, 3600] * 8
         source = {'feed': 'coinbase', 'product': 'BENCHMARK-USD'}
-        with patch.dict(server.HISTORY_CACHE, cached, clear=True), patch('server.urllib.request.urlopen') as provider:
+        with patch.dict(server.HISTORY_CACHE, cached, clear=True), patch('pricing.urllib.request.urlopen') as provider:
             with ThreadPoolExecutor(max_workers=8) as pool:
                 results = list(pool.map(lambda boundary: server.candle_close('TEST', boundary, source), boundaries))
             self.assertEqual(results, [100 + (boundary - 60) / 3600 for boundary in boundaries])
@@ -214,10 +214,10 @@ class ResourceTest(unittest.TestCase):
 
     def test_history_failure_does_not_poison_subsequent_retry(self):
         server.HISTORY_CACHE.clear()
-        with patch('server.urllib.request.urlopen', side_effect=OSError('offline')):
+        with patch('pricing.urllib.request.urlopen', side_effect=OSError('offline')):
             with self.assertRaises(OSError):
                 server.pricing_history('RETRY-USD', 1800000000)
-        with patch('server.urllib.request.urlopen', side_effect=lambda *a, **k: io.BytesIO(b'[]')) as provider:
+        with patch('pricing.urllib.request.urlopen', side_effect=lambda *a, **k: io.BytesIO(b'[]')) as provider:
             self.assertEqual(server.pricing_history('RETRY-USD', 1800000000), [])
             self.assertEqual(provider.call_count, 6)
         server.HISTORY_CACHE.clear()

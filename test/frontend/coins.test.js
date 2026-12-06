@@ -16,10 +16,10 @@ test('category selection isolates instruments without truncating another categor
  assert.equal(createCatalog([...crypto,...oil],'missing').available.length,0);
 });
 
-test('default catalog contains ten tradable coins with local icons',()=>{
+test('default catalog contains fifteen tradable coins with local icons',()=>{
  const seed=require('../../src/seeds/coins.seed.json');
  const catalog=createCatalog(seed);
- assert.deepEqual(catalog.available.map(c=>c.symbol).sort(),['ADA','AVAX','BTC','DOGE','ETH','LINK','LTC','SOL','SUI','XRP']);
+ assert.deepEqual(catalog.available.map(c=>c.symbol).sort(),['ADA','AVAX','BNB','BTC','DOGE','ETH','LINK','LTC','PEPE','SOL','SUI','TRUMP','UNI','WLFI','XRP']);
  const fs=require('node:fs'),path=require('node:path');
  assert(catalog.available.every(coin=>fs.existsSync(path.join(__dirname,'../../src/frontend',coin.icon))));
 });

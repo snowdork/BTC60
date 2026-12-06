@@ -1,5 +1,9 @@
 @font-face{font-family:Manrope;src:url('assets/fonts/manrope-latin.woff2') format('woff2');font-weight:400 700;font-display:swap}
 @font-face{font-family:'Space Grotesk';src:url('assets/fonts/space-grotesk-latin.woff2') format('woff2');font-weight:400 700;font-display:swap}
-.brand .p60-mark{display:block;width:66px;height:36px;flex-shrink:0}
-.brand{font-family:'Space Grotesk',sans-serif!important;letter-spacing:-.8px}
-@media(max-width:480px){.topbar .brand .p60-mark,.auth-nav .brand .p60-mark{width:49px;height:27px}}
+.brand .p60-mark{display:block;width:72px;height:39px;flex-shrink:0}
+.brand{font-family:'Space Grotesk',sans-serif!important;letter-spacing:-.06em;font-weight:700}
+.brand span,.welcome-brand-name,.welcome-hero-word{
+  background:linear-gradient(105deg,#fff8ea 0%,#f0d48a 38%,#e39a72 68%,#7ec8e3 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+@media(max-width:480px){.topbar .brand .p60-mark,.auth-nav .brand .p60-mark{width:54px;height:29px}}

@@ -136,11 +136,16 @@
     $('market-detail').dataset.duration=String(minutes);
     $('hour-overview').dataset.duration=String(durationSelected?minutes:60);
     document.querySelectorAll('[data-detail-duration]').forEach(button=>button.setAttribute('aria-pressed',String(durationSelected&&Number(button.dataset.detailDuration)===minutes)));
+    const longLocked=durationSelected&&model.isLongPlay(minutes);
+    set($('show-overview'),'disabled',longLocked);
+    attribute($('show-overview'),'aria-disabled',String(longLocked));
+    attribute($('show-overview'),'title',longLocked?'Long plays stay on Interval view':'Full hour view');
   }
-  /** Select an interval without changing the active chart view. */
+  /** Select an interval without changing the active chart view; long plays stay Interval-only. */
   function selectInterval(nextMinutes,startsAt=null){
-    if(![5,15,30,60].includes(nextMinutes))return;
+    if(!model.isPlayDuration(nextMinutes))return;
     minutes=nextMinutes;selectedStart=Number.isFinite(startsAt)?startsAt:null;durationSelected=true;
+    if(model.isLongPlay(nextMinutes)&&!visible){showDetail(true);return;}
     renderDurationSelection();
     if(visible)render(true);
     else window.dispatchEvent(new CustomEvent('market-duration-change',{detail:{startsAt:selectedStart}}));
@@ -171,8 +176,10 @@
     set($('play-coin-fallback'),'hidden',!!model.coin.icon);
     set($('play-coin-fallback'),'textContent',model.coin.symbol);
     attribute($('play-interval-clock'),'data-duration',minutes);
-    attribute($('play-interval-clock'),'aria-label',`${minutes}-minute interval`);
-    set($('play-interval-minutes'),'textContent',String(minutes));
+    attribute($('play-interval-clock'),'aria-label',`${model.durationPhrase(minutes)} interval`);
+    set($('play-interval-minutes'),'textContent',model.durationValueLabel(minutes));
+    const unitLabel=$('play-interval-clock').querySelector?.('small');
+    if(unitLabel)set(unitLabel,'textContent',model.durationUnitLabel(minutes).toUpperCase());
     set($('detail-context'),'textContent',`${new Date(anchor).toISOString().slice(0,10)} · ${model.feedMode==='demo'?'Synthetic preview':selectedStart!==null||model.isHistorical?'Browsing selected interval':'Following the current interval'} · UTC`);
     set($('play-timeframe'),'textContent',`${selected.start} – ${selected.end} UTC`);
     if(force||signature!==lastSignature){
@@ -180,7 +187,7 @@
       cardFields=new WeakMap();
       $('detail-cards').innerHTML=intervals.map((m,index)=>window.PredictSegmentCard.markup(m,{index})).join('');
     }
-    const quoteFresh=model.feedMode==='demo'||(model.spotStatus==='ready'&&Number.isFinite(model.priceUpdatedAt)&&Date.now()-model.priceUpdatedAt<=(model.coin.maxPriceAgeMs||15000)&&model.priceUpdatedAt<=Date.now()+5000&&!model.paused);
+    const quoteFresh=model.feedMode==='demo'||(model.spotStatus==='ready'&&Number.isFinite(model.priceUpdatedAt)&&Date.now()-model.priceUpdatedAt<=(model.coin.maxPriceAgeMs||model.DEFAULT_MAX_PRICE_AGE_MS)&&model.priceUpdatedAt<=Date.now()+model.MAX_FUTURE_QUOTE_SKEW_MS&&!model.paused);
     const fresh=quoteFresh&&(model.feedMode==='demo'||model.feedConnection==='connected');
     const ready=model.dataStatus(model,selected,Date.now(),{allowLocked:true}).ready;
     const chance=selected.status==='open'&&(ready||model.feedMode==='demo')?model.estimateChances(selected,model.spot,now,model.volatility):null;
@@ -235,14 +242,13 @@
       const m=intervals[index],/** Find an indexed field within one interval card. */ get=selector=>field(card,selector),queued=m.status==='queued',closed=m.status==='settled';
       const live=!model.isHistorical&&!closed&&!queued&&fresh?{t:model.priceUpdatedAt,price:model.spot}:null;
       const result=closed&&Number.isFinite(m.strike)&&Number.isFinite(m.close)?model.outcome(m.strike,m.close):null;
-      const seconds=Math.max(0,Math.ceil(((queued?m.startsAt:m.endsAt)-now)/1000));
       renderPredictionTags(m,get('predictions'));
       attribute(get('coin'),'src',model.coin.icon||'assets/coins/btc.svg');set(get('coin'),'alt',model.coin.name);
       set(get('coin-name'),'textContent',model.coin.symbol);
       set(get('coin-name'),'hidden',!!model.coin.icon);
       set(get('status'),'textContent',queued?'UPCOMING':closed?(result?'COMPLETED':'PENDING'):'OPEN');
       set(get('status'),'className',`badge ${queued?'neutral':closed?(result==='up'?'green':result==='down'?'red':'neutral'):'green'}`);
-      set($('play-countdown'),'textContent',closed?'Interval ended':`${queued?'Starts in':'Ends in'} ${Math.floor(seconds/60)}m ${String(seconds%60).padStart(2,'0')}s${!queued&&seconds<=5?' · Betting closed':''}`);
+      set($('play-countdown'),'textContent',model.formatCountdown({status:m.status,startsAt:m.startsAt,endsAt:m.endsAt,now}));
       set(get('strike'),'textContent',queued?'Set at open':price(m.strike));
       set(get('price-label'),'textContent',closed?'Closing price':'Live price');set(get('price'),'textContent',closed?price(m.close):live?price(live.price):'—');
       const displayedPrice=closed?m.close:live?.price;
@@ -259,9 +265,11 @@
       set(get('movement').dataset,'direction',movement?movement.direction:'');
       set(get('result').style,'color',result==='up'?'var(--green)':result==='down'?'var(--red)':'var(--muted)');
       const action=get('action');set(action,'hidden',false);
-      set(action,'disabled',!closed&&!queued&&(!model.markets.some(item=>item.id===m.id&&item.startsAt===m.startsAt)||!model.dataStatus(model,m,Date.now()).ready));
+      // Long Interval plays are off the Hour grid, so readiness alone gates Predict/odds.
+      set(action,'disabled',!closed&&!queued&&!model.dataStatus(model,m,Date.now()).ready);
       for(const node of [get('up-chance'),get('down-chance')])set(node,'disabled',closed||queued||action.disabled);
     });
+    window.dispatchEvent(new CustomEvent('detail-market-active',{detail:{market:selected}}));
   }
   window.addEventListener('market-interval-select',event=>selectInterval(event.detail?.minutes,event.detail?.startsAt));
   $('show-detail').addEventListener('click',()=>showDetail(true));$('show-overview').addEventListener('click',()=>showDetail(false));
@@ -360,7 +368,7 @@
     const pending=pendingPlayForCoin();
     if(pending){
       const mins=Number(String(pending.market_id||'').split('-')[0])||Math.round((pending.ends_at-pending.starts_at)/60);
-      if([5,15,30,60].includes(mins))minutes=mins;
+      if(model.isPlayDuration(mins))minutes=mins;
       selectedStart=pending.starts_at*1000;
       durationSelected=true;
       showDetail(true);
@@ -370,7 +378,9 @@
     render(true);
   });
   showDetail(true);
-  ['btc-market-update','btc-price-update','btc-chances-update'].forEach(name=>window.addEventListener(name,()=>render()));
+  // One render per chart tick: structural and chances events are mutually exclusive from syncMarkets.
+  window.addEventListener('btc-market-update',()=>render());
+  window.addEventListener('btc-chances-update',()=>render());
   window.addEventListener('account-update',()=>{predictionSource=null;render();});
   window.addEventListener('pagehide',()=>{cancelHistory();clearHover();});
 })();

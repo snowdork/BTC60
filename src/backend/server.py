@@ -47,6 +47,10 @@ DB = Path(os.environ.get('PREDICT60_DB') or os.environ.get('P60_DB')
           or os.environ.get('BTC60_DB') or DEFAULT_DB)
 QUOTES = {'60-0': 68, '30-0': 54, '30-1': 58, '15-0': 49, '15-1': 57, '15-2': 62, '15-3': 50}
 QUOTES.update({f'5-{index}': 50 for index in range(12)})
+# Interval-only long plays: 6×4h, 2×12h, and 1×24h slots per GMT day.
+QUOTES.update({f'240-{index}': 50 for index in range(6)})
+QUOTES.update({f'720-{index}': 50 for index in range(2)})
+QUOTES['1440-0'] = 50
 COMING_SOON_CATEGORIES = {'oil', 'weather'}
 AUTH_ATTEMPTS = {}
 AUTH_LOCK = threading.Lock()
@@ -59,6 +63,7 @@ PUBLIC_ASSETS = {
     'assets/backgrounds/icy-coins-color.webp',
     'assets/backgrounds/tropical-markets.webp',
     'assets/backgrounds/markets-horizon.webp',
+    'assets/backgrounds/btc-clouds-oil-flares.webp',
     'assets/brand/p60-mark.svg',
     'assets/fonts/manrope-latin.woff2',
     'assets/fonts/space-grotesk-latin.woff2',
@@ -91,6 +96,8 @@ PUBLIC_FILES = {
     'portfolio.css',
     'portfolio.html',
     'portfolio.js',
+    'prediction-den.css',
+    'prediction-den.html',
     'responsive.css',
     'signup.html',
     'styles.css',
@@ -261,7 +268,7 @@ class Predict60HTTPServer(ThreadingHTTPServer):
 @contextmanager
 def connect():
     """Commit or roll back one database scope and always close its connection."""
-    conn = sqlite3.connect(DB, timeout=15)
+    conn = sqlite3.connect(DB, timeout=CONST.SQLITE_TIMEOUT_SECONDS)
     try:
         conn.row_factory = sqlite3.Row
         conn.execute('PRAGMA foreign_keys=ON')
@@ -276,7 +283,8 @@ def initialize():
     DB.parent.mkdir(parents=True, exist_ok=True)
     with connect() as conn:
         seed_coins = not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='coins'").fetchone()
-        conn.executescript('''
+        cap = CONST.MAX_ENABLED_INSTRUMENTS
+        conn.executescript(f'''
         PRAGMA journal_mode=WAL;
         CREATE TABLE IF NOT EXISTS coins (
           symbol TEXT PRIMARY KEY, name TEXT NOT NULL, product TEXT UNIQUE NOT NULL,
@@ -285,11 +293,11 @@ def initialize():
           enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)), sort_order INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS catalog_migrations (version INTEGER PRIMARY KEY);
         CREATE TRIGGER IF NOT EXISTS max_enabled_coins_insert BEFORE INSERT ON coins
-        WHEN NEW.enabled=1 AND (SELECT count(*) FROM coins WHERE enabled=1)>=10
-        BEGIN SELECT RAISE(ABORT,'Maximum 10 enabled prediction coins'); END;
+        WHEN NEW.enabled=1 AND (SELECT count(*) FROM coins WHERE enabled=1)>={cap}
+        BEGIN SELECT RAISE(ABORT,'Maximum enabled prediction coins reached'); END;
         CREATE TRIGGER IF NOT EXISTS max_enabled_coins_update BEFORE UPDATE OF enabled ON coins
-        WHEN NEW.enabled=1 AND OLD.enabled=0 AND (SELECT count(*) FROM coins WHERE enabled=1)>=10
-        BEGIN SELECT RAISE(ABORT,'Maximum 10 enabled prediction coins'); END;
+        WHEN NEW.enabled=1 AND OLD.enabled=0 AND (SELECT count(*) FROM coins WHERE enabled=1)>={cap}
+        BEGIN SELECT RAISE(ABORT,'Maximum enabled prediction coins reached'); END;
         CREATE TABLE IF NOT EXISTS users (
           id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
           password_hash TEXT NOT NULL, salt TEXT NOT NULL,
@@ -363,16 +371,17 @@ def initialize():
         for name, definition in [('category', "TEXT NOT NULL DEFAULT 'crypto'"), ('feed', "TEXT NOT NULL DEFAULT 'coinbase' CHECK(feed IN ('coinbase','simulated'))"), ('unit', "TEXT NOT NULL DEFAULT 'USD'")]:
             if name not in columns:
                 conn.execute(f'ALTER TABLE coins ADD COLUMN {name} {definition}')
-        conn.executescript("""
+        cap = CONST.MAX_ENABLED_INSTRUMENTS
+        conn.executescript(f"""
         DROP TRIGGER IF EXISTS max_enabled_coins_insert;
         DROP TRIGGER IF EXISTS max_enabled_coins_update;
         CREATE TRIGGER max_enabled_coins_insert BEFORE INSERT ON coins
-        WHEN NEW.enabled=1 AND (SELECT count(*) FROM coins WHERE enabled=1 AND category=NEW.category)>=10
-        BEGIN SELECT RAISE(ABORT,'Maximum 10 enabled instruments per category'); END;
+        WHEN NEW.enabled=1 AND (SELECT count(*) FROM coins WHERE enabled=1 AND category=NEW.category)>={cap}
+        BEGIN SELECT RAISE(ABORT,'Maximum enabled instruments per category reached'); END;
         CREATE TRIGGER max_enabled_coins_update BEFORE UPDATE OF enabled,category ON coins
         WHEN NEW.enabled=1 AND (OLD.enabled=0 OR OLD.category<>NEW.category)
-          AND (SELECT count(*) FROM coins WHERE enabled=1 AND category=NEW.category)>=10
-        BEGIN SELECT RAISE(ABORT,'Maximum 10 enabled instruments per category'); END;
+          AND (SELECT count(*) FROM coins WHERE enabled=1 AND category=NEW.category)>={cap}
+        BEGIN SELECT RAISE(ABORT,'Maximum enabled instruments per category reached'); END;
         CREATE TRIGGER IF NOT EXISTS preserve_prediction_feed BEFORE UPDATE OF product,feed,category,demo_base ON coins
         WHEN (NEW.product<>OLD.product OR NEW.feed<>OLD.feed OR NEW.category<>OLD.category OR NEW.demo_base<>OLD.demo_base)
           AND EXISTS(SELECT 1 FROM predictions WHERE coin=OLD.symbol)
@@ -430,11 +439,47 @@ def initialize():
             for coin in additions:
                 conn.execute('INSERT OR IGNORE INTO coins(symbol,name,product,precision,demo_base,icon,enabled,sort_order) VALUES(?,?,?,?,?,?,0,?)',
                              (coin['symbol'], coin['name'], coin['product'], coin['precision'], coin['demoBase'], coin['icon'], coin['sortOrder']))
-                room = conn.execute("SELECT count(*) FROM coins WHERE enabled=1 AND category='crypto'").fetchone()[0] < 10
+                room = conn.execute("SELECT count(*) FROM coins WHERE enabled=1 AND category='crypto'").fetchone()[0] < CONST.MAX_ENABLED_INSTRUMENTS
                 if room:
                     conn.execute("UPDATE coins SET enabled=1,sort_order=? WHERE symbol=? AND category='crypto' AND feed='coinbase' AND product=?",
                                  (coin['sortOrder'], coin['symbol'], coin['product']))
             conn.execute('INSERT INTO catalog_migrations VALUES(6)')
+
+        # Raise crypto capacity to 15 and enable TRUMP, WLFI, PEPE, UNI, and BNB once.
+        if not conn.execute('SELECT 1 FROM catalog_migrations WHERE version=7').fetchone():
+            cap = CONST.MAX_ENABLED_INSTRUMENTS
+            conn.executescript(f"""
+            DROP TRIGGER IF EXISTS max_enabled_coins_insert;
+            DROP TRIGGER IF EXISTS max_enabled_coins_update;
+            CREATE TRIGGER max_enabled_coins_insert BEFORE INSERT ON coins
+            WHEN NEW.enabled=1 AND (SELECT count(*) FROM coins WHERE enabled=1 AND category=NEW.category)>={cap}
+            BEGIN SELECT RAISE(ABORT,'Maximum enabled instruments per category reached'); END;
+            CREATE TRIGGER max_enabled_coins_update BEFORE UPDATE OF enabled,category ON coins
+            WHEN NEW.enabled=1 AND (OLD.enabled=0 OR OLD.category<>NEW.category)
+              AND (SELECT count(*) FROM coins WHERE enabled=1 AND category=NEW.category)>={cap}
+            BEGIN SELECT RAISE(ABORT,'Maximum enabled instruments per category reached'); END;
+            """)
+            additions = [coin for coin in json.loads((SEEDS / 'coins.seed.json').read_text())
+                         if coin['symbol'] in ('BNB', 'UNI', 'PEPE', 'TRUMP', 'WLFI')]
+            for coin in additions:
+                conn.execute(
+                    'INSERT OR IGNORE INTO coins(symbol,name,product,precision,demo_base,icon,enabled,sort_order,category,feed,unit) '
+                    "VALUES(?,?,?,?,?,?,0,?,'crypto','coinbase','USD')",
+                    (coin['symbol'], coin['name'], coin['product'], coin['precision'],
+                     coin['demoBase'], coin['icon'], coin['sortOrder']))
+                # Refresh catalog fields for coins that already existed (e.g. disabled TRUMP).
+                conn.execute(
+                    'UPDATE coins SET name=?, product=?, precision=?, demo_base=?, icon=?, sort_order=? '
+                    "WHERE symbol=? AND category='crypto' AND feed='coinbase'",
+                    (coin['name'], coin['product'], coin['precision'], coin['demoBase'],
+                     coin['icon'], coin['sortOrder'], coin['symbol']))
+                room = conn.execute(
+                    "SELECT count(*) FROM coins WHERE enabled=1 AND category='crypto'").fetchone()[0] < CONST.MAX_ENABLED_INSTRUMENTS
+                if room:
+                    conn.execute(
+                        "UPDATE coins SET enabled=1 WHERE symbol=? AND category='crypto' AND feed='coinbase' AND product=?",
+                        (coin['symbol'], coin['product']))
+            conn.execute('INSERT INTO catalog_migrations VALUES(7)')
 
         if oilprice_api.configured():
             for symbol,product in oilprice_api.SYMBOLS.items():
@@ -456,179 +501,52 @@ def instrument_source(coin, legacy=False):
     return source
 
 
-def exact_candle_close(candles, boundary):
-    """Return a positive numeric close for the exact preceding minute, ignoring malformed rows."""
-    if not isinstance(candles, (list, tuple)):
-        return None
-    for candle in candles:
-        if (isinstance(candle, (list, tuple)) and len(candle) >= 5
-                and type(candle[0]) in (int, float) and candle[0] == boundary - 60
-                and type(candle[4]) in (int, float) and math.isfinite(candle[4]) and candle[4] > 0):
-            return float(candle[4])
-    return None
 
-
-def candle_close(coin, boundary, source=None, *, fresh=False):
-    """Fetch the exact closing benchmark immediately before a UTC interval boundary; fail if it is unavailable."""
-    record=source or instrument_source(coin)
-    if record['feed']=='oilpriceapi':
-        raise ValueError('OilPriceAPI spot feed has no minute benchmark for this interval.')
-    if record['feed']=='twelvedata':
-        history=live_oil.candles(record['product'],boundary-60,boundary)
-        candle=next((c for c in history if c[0]==boundary-60),None)
-        if candle is None:raise ValueError('Exact oil settlement minute unavailable. Retry shortly.')
-        return candle[4]
-    if record['feed']=='simulated':
-        return simulated_prices.price(coin, record['demo_base'], boundary-1)
-    # Order-time strike/odds may reuse the volatility cache; settlement must not.
-    if not fresh:
-        with HISTORY_LOCK:
-            snapshots = [(key[1], candles) for key, candles in HISTORY_CACHE.items() if key[0] == record['product']]
-        for _, candles in sorted(snapshots, key=lambda item: item[0], reverse=True):
-            close = exact_candle_close(candles, boundary)
-            if close is not None:
-                return close
-    product = urllib.parse.quote(record['product'], safe='')
-    # Widen retries to bypass a cached empty narrow response, retaining the exact minute.
-    for attempt, padding in enumerate((0, 120, 300)):
-        start = datetime.fromtimestamp(boundary - 60 - padding, timezone.utc).isoformat()
-        end = datetime.fromtimestamp(boundary, timezone.utc).isoformat()
-        query = urllib.parse.urlencode({'granularity': 60, 'start': start, 'end': end})
-        request = urllib.request.Request(f'https://api.exchange.coinbase.com/products/{product}/candles?{query}',
-                                        headers={'User-Agent': 'Predict60-local-demo/1.0', 'Cache-Control': 'no-cache'})
-        try:
-            with urllib.request.urlopen(request, timeout=3) as response:
-                candles = json.load(response)
-            close = exact_candle_close(candles, boundary)
-            if close is not None:
-                return close
-        except urllib.error.HTTPError as error:
-            error.close()
-            if error.code != 429 and error.code < 500:
-                raise
-        except (urllib.error.URLError, TimeoutError, ConnectionError, IncompleteRead, json.JSONDecodeError):
-            pass
-        if attempt < 2:
-            time.sleep(0.5 * (attempt + 1))
-    LOG.warning('Benchmark unavailable coin=%s product=%s minute=%s after 3 attempts', coin, record['product'], boundary - 60)
-    raise ValueError('Benchmark history is unavailable. Try again shortly.')
+import pricing
+from pricing import (
+    HISTORY_CACHE, HISTORY_LOCK, HISTORY_LOAD_LOCKS,
+    exact_candle_close, candle_close, fresh_spot,
+    estimated_up, pricing_history, market_up,
+)
+pricing.configure(instrument_source)
 
 
 def settlement_close(coin, boundary, source=None):
-    """Fetch an authoritative settlement close, never reusing the volatility history cache."""
+    """Fetch an authoritative settlement close through the patchable candle_close binding."""
     return candle_close(coin, boundary, source=source, fresh=True)
 
 
-def fresh_spot(coin, source=None):
-    """Return a validated current quote; reject stale data and providers without tradable benchmarks."""
-    record=source or instrument_source(coin)
-    if record['feed']=='oilpriceapi':
-        return oilprice_api.fresh_spot(record['product'])
-    if record['feed']=='twelvedata':
-        return live_oil.quote(record['product'])['price']
-    if record['feed']=='simulated':
-        return simulated_prices.price(coin, record['demo_base'], int(time.time()))
-    product = record['product']
-    request = urllib.request.Request('https://api.exchange.coinbase.com/products/'+urllib.parse.quote(product,safe='')+'/ticker', headers={'User-Agent':'Predict60-local-demo/1.0'})
-    try:
-        with urllib.request.urlopen(request, timeout=8) as response:
-            ticker = json.load(response)
-        timestamp = datetime.fromisoformat(ticker['time'].replace('Z','+00:00')).timestamp()
-        price = float(ticker['price'])
-        if not math.isfinite(price) or price<=0 or not -5 <= time.time()-timestamp <= 15:
-            raise ValueError('Price feed stale. Wait for a fresh price before predicting.')
-        return price
-    except ValueError:
-        raise
-    except Exception:
-        raise ValueError('Live price unavailable. Reconnect before predicting.')
 
-
-def estimated_up(strike, spot, now, start, end, volatility, calibration=None):
-    """Calculate the integer Up purchase probability from validated provider history and current price."""
-    return max(1, min(99, math.floor(100*odds.probability(strike, spot, now, end, volatility, calibration)+.5)))
-
-
-HISTORY_CACHE = {}
-HISTORY_LOCK = threading.Lock()
-# Fixed stripes bound lock memory while coalescing simultaneous cold loads.
-HISTORY_LOAD_LOCKS = tuple(threading.Lock() for _ in range(32))
-
-
-def pricing_history(product, now, instrument=None):
-    """Coalesce concurrent history loads for a product before checking the minute cache."""
-    with HISTORY_LOAD_LOCKS[hash(product) % len(HISTORY_LOAD_LOCKS)]:
-        return _pricing_history(product, now, instrument)
-
-
-def _pricing_history(product, now, instrument=None):
-    """Load and combine provider minute history for the trailing volatility window."""
-    if instrument and instrument['feed']=='oilpriceapi':
-        return oilprice_api.candles(product,0,0)
-    if instrument and instrument['feed']=='twelvedata':
-        boundary=int(now)//60*60
-        return live_oil.candles(product,boundary-86400,boundary)
-    if instrument and instrument['feed']=='simulated':
-        boundary=int(now)//60*60
-        return simulated_prices.candles(instrument['symbol'],instrument['demo_base'],boundary-86400,boundary)
-    # Six requests stay below Coinbase's 300-candle limit per request.
-    boundary = int(now)//60*60
-    key = (product, boundary)
-    with HISTORY_LOCK:
-        cached = HISTORY_CACHE.get(key)
-    if cached is not None:
-        return cached
-    with HISTORY_LOCK:
-        previous = max((k for k in HISTORY_CACHE if k[0]==product and 0<boundary-k[1]<=300), default=None, key=lambda k:k[1])
-        previous_candles = list(HISTORY_CACHE[previous]) if previous else []
-    candles = {c[0]:c for c in previous_candles if boundary-86400<=c[0]<boundary}
-    ranges = [(previous[1]-60,boundary)] if previous else [(boundary-(i+1)*14400,boundary-i*14400) for i in range(6)]
-
-    def fetch_batch(interval):
-        """Fetch one historical candle batch for the pricing-history aggregation."""
-        start,end=interval
-        query=urllib.parse.urlencode({'granularity':60,'start':datetime.fromtimestamp(start,timezone.utc).isoformat(),'end':datetime.fromtimestamp(end,timezone.utc).isoformat()})
-        request=urllib.request.Request('https://api.exchange.coinbase.com/products/'+urllib.parse.quote(product,safe='')+'/candles?'+query,headers={'User-Agent':'Predict60-local-demo/1.0'})
-        with urllib.request.urlopen(request,timeout=8) as response:
-            batch=json.load(response)
-        if not isinstance(batch,list):raise ValueError('Invalid pricing history.')
-        return [c for c in batch if isinstance(c,list) and len(c)>=5 and all(isinstance(c[i],(int,float)) and math.isfinite(c[i]) for i in (0,4)) and c[4]>0 and start<=c[0]<end]
-
-    # A cold load takes two bounded waves; subsequent minutes fetch only the delta.
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        for batch in pool.map(fetch_batch,ranges):
-            candles.update({c[0]:c for c in batch})
-    result=sorted(candles.values())
-    with HISTORY_LOCK:
-        for old in list(HISTORY_CACHE):
-            if boundary-old[1]>600:del HISTORY_CACHE[old]
-        HISTORY_CACHE[key]=result
-    return result
-
-
-def market_up(coin, strike, spot, now, start, end, source=None):
-    """Compute the executable Up quote for an instrument and prediction interval."""
-    instrument=source or instrument_source(coin)
-    try:
-        volatility = odds.minute_volatility(pricing_history(instrument['product'], now, instrument), now)
-        return estimated_up(strike, spot, now, start, end, volatility, odds.calibrations().get(coin))
-    except Exception:
-        raise ValueError('Pricing history unavailable. Review again shortly.')
-
-
-def _settle_due(user_id=None):
-    """Settle due orders from their frozen provider snapshots, crediting each winning payout only once."""
+def _pending_settlements(user_id=None):
+    """Load unsettled predictions that are past the betting cutoff."""
     with connect() as conn:
         query = ('SELECT p.*,ps.provider AS frozen_provider,ps.product AS frozen_product '
                  'FROM predictions p LEFT JOIN settlements s ON s.prediction_id=p.id '
                  'LEFT JOIN prediction_sources ps ON ps.prediction_id=p.id '
                  'WHERE s.prediction_id IS NULL AND p.ends_at<=?')
-        parameters = [int(time.time()) - 5]
+        parameters = [int(time.time()) - CONST.BETTING_CUTOFF_SECONDS]
         if user_id is not None:
             query += ' AND p.user_id=?'
             parameters.append(user_id)
-        pending = conn.execute(query, parameters).fetchall()
-    prices, sources, failed = {}, {}, set()
+        return conn.execute(query, parameters).fetchall()
+
+
+def _settlement_source_label(feed):
+    """Human-readable settlement source for a frozen feed."""
+    if feed == 'twelvedata':
+        return 'Twelve Data live oil minute close'
+    if feed == 'simulated':
+        return 'Simulated oil minute close · ' + simulated_prices.VERSION
+    return 'Coinbase minute-close proxy'
+
+
+def _resolve_settlement_prices(pending):
+    """Fetch authoritative closes for unique (coin, boundary, feed, product) keys.
+
+    Failures stay deferred; prices are never invented. Runs without the settle lock
+    so concurrent account polls are not blocked on provider HTTP/sleep.
+    """
+    prices, sources, failed, ready = {}, {}, set(), []
     for p in pending:
         if p['coin'] not in sources:
             sources[p['coin']] = instrument_source(p['coin'], legacy=True)
@@ -640,40 +558,66 @@ def _settle_due(user_id=None):
             continue
         try:
             if key not in prices:
-                prices[key] = settlement_close(p['coin'],p['ends_at'],source=source)
+                prices[key] = settlement_close(p['coin'], p['ends_at'], source=source)
             close = prices[key]
         except Exception:
             failed.add(key)
             LOG.debug('Settlement deferred prediction=%s', p['id'], exc_info=True)
-            continue  # Keep pending and retry; never invent a settlement.
+            continue
         outcome = 'up' if close >= p['strike'] else 'down'
-        payout = (p['cost_cents']*100+p['cents']-1)//p['cents'] if outcome == p['side'] else 0
-        with connect() as conn:
-            conn.execute('BEGIN IMMEDIATE')
-            settlement_source='Twelve Data live oil minute close' if source['feed']=='twelvedata' else 'Simulated oil minute close · '+simulated_prices.VERSION if source['feed']=='simulated' else 'Coinbase minute-close proxy'
-            inserted = conn.execute('INSERT OR IGNORE INTO settlements(prediction_id,close_price,outcome,payout_cents,settled_at,source) VALUES(?,?,?,?,?,?)', (p['id'], close, outcome, payout, int(time.time()), settlement_source)).rowcount
+        payout = (p['cost_cents'] * 100 + p['cents'] - 1) // p['cents'] if outcome == p['side'] else 0
+        ready.append((p, source, close, outcome, payout))
+    return ready
+
+
+def _apply_settlements(ready):
+    """Write all resolved settlements in one transaction."""
+    if not ready:
+        return
+    now = int(time.time())
+    with connect() as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        for p, source, close, outcome, payout in ready:
+            settlement_source = _settlement_source_label(source['feed'])
+            inserted = conn.execute(
+                'INSERT OR IGNORE INTO settlements(prediction_id,close_price,outcome,payout_cents,settled_at,source) VALUES(?,?,?,?,?,?)',
+                (p['id'], close, outcome, payout, now, settlement_source)).rowcount
             if inserted:
                 if not conn.execute('SELECT 1 FROM contest_entries WHERE prediction_id=?', (p['id'],)).fetchone():
                     conn.execute('UPDATE users SET balance_cents=balance_cents+? WHERE id=?', (payout, p['user_id']))
-        if inserted:
-            LOG.info('Settlement prediction=%s user=%s coin=%s outcome=%s payout_cents=%s',
-                     p['id'], p['user_id'], p['coin'], outcome, payout)
+                LOG.info('Settlement prediction=%s user=%s coin=%s outcome=%s payout_cents=%s',
+                         p['id'], p['user_id'], p['coin'], outcome, payout)
+
+
+def _settle_due(user_id=None):
+    """Resolve and write due settlements without taking the process lock (tests and settle_due)."""
+    pending = _pending_settlements(user_id)
+    ready = _resolve_settlement_prices(pending)
+    _apply_settlements(ready)
 
 
 def settle_due(user_id=None):
-    """Run settlement under a nonblocking process lock so concurrent requests cannot overlap."""
-    if SETTLE_LOCK.acquire(blocking=False):
-        try:
-            _settle_due(user_id)
-            with connect() as conn:
-                now = int(time.time())
-                # Idle polls stay read-only while entries are pending; finalize + EOD only when ready.
-                if contests.ready_to_finalize(conn, now):
-                    conn.execute('BEGIN IMMEDIATE')
-                    contests.finalize(conn, now)
-                    contests.end_of_day(conn, now)
-        finally:
-            SETTLE_LOCK.release()
+    """Settle due orders under a nonblocking lock; fetch provider prices outside the lock."""
+    if not SETTLE_LOCK.acquire(blocking=False):
+        return
+    try:
+        pending = _pending_settlements(user_id)
+    finally:
+        SETTLE_LOCK.release()
+    ready = _resolve_settlement_prices(pending)
+    if not SETTLE_LOCK.acquire(blocking=False):
+        return
+    try:
+        _apply_settlements(ready)
+        with connect() as conn:
+            now = int(time.time())
+            # Idle polls stay read-only while entries are pending; finalize + EOD only when ready.
+            if contests.ready_to_finalize(conn, now):
+                conn.execute('BEGIN IMMEDIATE')
+                contests.finalize(conn, now)
+                contests.end_of_day(conn, now)
+    finally:
+        SETTLE_LOCK.release()
 
 
 def settlement_worker():
@@ -763,21 +707,37 @@ class Handler(SimpleHTTPRequestHandler):
             return None
         with connect() as conn:
             session = conn.execute('SELECT s.*,u.name,u.email,u.balance_cents FROM sessions s JOIN users u ON u.id=s.user_id WHERE token_hash=? AND expires_at>?', (hashlib.sha256(token.encode()).hexdigest(), int(time.time()))).fetchone()
-            if session and session['last_seen_at'] < int(time.time()) - 15:
+            if session and session['last_seen_at'] < int(time.time()) - CONST.SESSION_HEARTBEAT_SECONDS:
                 conn.execute('UPDATE sessions SET last_seen_at=? WHERE token_hash=?', (int(time.time()), session['token_hash']))
             return session
 
     def account(self, session):
         """Build the signed-in account snapshot with saved predictions, settlement results, and CSRF token."""
+        prediction_sql = ("SELECT p.*,CASE WHEN ce.prediction_id IS NULL THEN 'practice' ELSE 'contest' END AS mode,"
+                          "i.category,i.name AS instrument_name,i.unit,ps.provider AS pricing_source,"
+                          "s.close_price,s.outcome,s.payout_cents,s.settled_at,s.source "
+                          "FROM predictions p LEFT JOIN contest_entries ce ON ce.prediction_id=p.id "
+                          "JOIN coins i ON i.symbol=p.coin LEFT JOIN prediction_sources ps ON ps.prediction_id=p.id "
+                          "LEFT JOIN settlements s ON s.prediction_id=p.id WHERE p.user_id=?")
         with connect() as conn:
             user = conn.execute('SELECT id,name,email,balance_cents FROM users WHERE id=?', (session['user_id'],)).fetchone()
-            positions = [dict(row) for row in conn.execute("SELECT p.*,CASE WHEN ce.prediction_id IS NULL THEN 'practice' ELSE 'contest' END AS mode,i.category,i.name AS instrument_name,i.unit,ps.provider AS pricing_source,s.close_price,s.outcome,s.payout_cents,s.settled_at,s.source FROM predictions p LEFT JOIN contest_entries ce ON ce.prediction_id=p.id JOIN coins i ON i.symbol=p.coin LEFT JOIN prediction_sources ps ON ps.prediction_id=p.id LEFT JOIN settlements s ON s.prediction_id=p.id WHERE p.user_id=? ORDER BY p.created_at DESC", (session['user_id'],))]
+            # Keep every unsettled row; cap settled history so 15s polls stay bounded.
+            unsettled = [dict(row) for row in conn.execute(
+                prediction_sql + ' AND s.prediction_id IS NULL ORDER BY p.created_at DESC',
+                (session['user_id'],))]
+            settled = [dict(row) for row in conn.execute(
+                prediction_sql + ' AND s.prediction_id IS NOT NULL ORDER BY p.created_at DESC LIMIT ?',
+                (session['user_id'], CONST.ACCOUNT_SETTLED_PREDICTION_LIMIT))]
+            positions = unsettled + settled
+            positions.sort(key=lambda row: row['created_at'], reverse=True)
             # Account heartbeats record GMT-day resets and award the current hour's 10k presence bonus.
             contests.end_of_day(conn)
             contest_wallet = contests.wallet(conn, session['user_id'], present=True)
             last_hour = contests.last_hour_score(conn, session['user_id'])
             last_day = contests.last_day_score(conn, session['user_id'])
-        return {'user': dict(user), 'csrf': session['csrf'], 'predictions': positions, 'contestWallet': contest_wallet, 'lastHourContest': last_hour, 'lastDayContest': last_day}
+        return {'user': dict(user), 'csrf': session['csrf'], 'predictions': positions,
+                'predictionsTruncated': len(settled) >= CONST.ACCOUNT_SETTLED_PREDICTION_LIMIT,
+                'contestWallet': contest_wallet, 'lastHourContest': last_hour, 'lastDayContest': last_day}
 
     def do_GET(self):
         """Dispatch read endpoints and enforce authentication and the static-file allowlist."""
@@ -893,10 +853,11 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.reply(503,{'error':str(error)})
             try:
                 start=int(query.get('start',[''])[0]);end=int(query.get('end',[''])[0])
-                if not now-86400*30<=start<end<=now or end-start>86400:
+                # Allow a one-minute pad around a full 24h Interval play (1440m).
+                if not now-86400*30<=start<end<=now or end-start>90000:
                     raise ValueError()
             except (ValueError,TypeError):
-                return self.reply(400, {'error':'Choose a candle range within the last 30 days, at most 24 hours long.'})
+                return self.reply(400, {'error':'Choose a candle range within the last 30 days, at most 25 hours long.'})
             try:
                 candles=oilprice_api.candles(record['product'],start,end) if record['feed']=='oilpriceapi' else live_oil.candles(record['product'],start,end) if record['feed']=='twelvedata' else simulated_prices.candles(coin,record['demo_base'],start,end)
                 return self.reply(200,candles)
@@ -935,7 +896,7 @@ class Handler(SimpleHTTPRequestHandler):
         if relative == 'google-link.html' and not self.session():
             return self.redirect('/login.html?google=link')
         # Protect direct terminal/category URLs independently of client-side navigation.
-        if relative in {'index.html', 'categories.html', 'contests.html', 'password.html'} and not self.session():
+        if relative in {'index.html', 'categories.html', 'contests.html', 'password.html', 'prediction-den.html'} and not self.session():
             return self.redirect('/welcome.html')
         self.serve_static()
 
@@ -1126,7 +1087,7 @@ class Handler(SimpleHTTPRequestHandler):
                 user_id = user['id']
             token = self.create_session(conn, user_id)
         LOG.info('Authentication action=%s user=%s', path.rsplit('/', 1)[-1], user_id)
-        return self.reply(200, {'ok': True}, session_cookie(token, 604800))
+        return self.reply(200, {'ok': True}, session_cookie(token, CONST.SESSION_TTL_SECONDS))
 
     def validate_signup_request(self, data):
         """Reject the hidden bot-trap field without limiting registrations."""
@@ -1143,7 +1104,7 @@ class Handler(SimpleHTTPRequestHandler):
         token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         conn.execute('DELETE FROM sessions WHERE expires_at<=?', (now,))
         conn.execute('INSERT INTO sessions(token_hash,user_id,csrf,expires_at,last_seen_at) VALUES(?,?,?,?,?)',
-                     (hashlib.sha256(token.encode()).hexdigest(), user_id, csrf, now + 604800, now))
+                     (hashlib.sha256(token.encode()).hexdigest(), user_id, csrf, now + CONST.SESSION_TTL_SECONDS, now))
         return token
 
     def link_google_identity(self, conn, identity, session, linked):
@@ -1222,7 +1183,7 @@ class Handler(SimpleHTTPRequestHandler):
                 conn.execute('INSERT INTO google_identities VALUES(?,?,?)',
                              (identity['googleSub'], user_id, int(time.time())))
             token = self.create_session(conn, user_id)
-        return self.reply(200, {'ok': True, 'redirect': '/categories.html'}, session_cookie(token, 604800))
+        return self.reply(200, {'ok': True, 'redirect': '/categories.html'}, session_cookie(token, CONST.SESSION_TTL_SECONDS))
 
     def predict(self, session, data):
         """Validate order timing and budget, freeze the provider quote, and atomically debit and save an idempotent order."""
@@ -1249,12 +1210,17 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(200, self.account(session))
         now = int(time.time())
         duration, index = map(int, market_id.split('-'))
-        start = now // 3600 * 3600 + index * duration * 60
+        if duration >= 240:
+            day = now // 86400 * 86400
+            start = day + index * duration * 60
+        else:
+            start = now // 3600 * 3600 + index * duration * 60
         end = start + duration * 60
         requested_start = data.get('startsAt')
-        if isinstance(requested_start, (int, float)) and time.time() >= requested_start / 1000 + duration * 60 - 5:
+        cutoff = CONST.BETTING_CUTOFF_SECONDS
+        if isinstance(requested_start, (int, float)) and time.time() >= requested_start / 1000 + duration * 60 - cutoff:
             raise ValueError('Betting closed. Bets must be placed at least 5 seconds before the interval ends.')
-        if not start <= now < end - 5 or data.get('startsAt') != start * 1000:
+        if not start <= now < end - cutoff or data.get('startsAt') != start * 1000:
             raise ValueError('This market is closed or changed. Review again.')
         source=instrument_source(coin)
         strike = candle_close(coin, start, source=source)
@@ -1263,7 +1229,7 @@ class Handler(SimpleHTTPRequestHandler):
         # benchmark/history or displayed quote changed during confirmation.
         up = market_up(coin, strike, spot, now, start, end, source=source)
         cents = up if side == 'up' else 100 - up
-        if not start <= time.time() < end - 5:
+        if not start <= time.time() < end - cutoff:
             raise ValueError('Betting closed. Bets must be placed at least 5 seconds before the interval ends.')
         cost = int((Decimal(str(budget))*100).to_integral_value(rounding=ROUND_CEILING))
         contracts = cost / cents
@@ -1273,7 +1239,7 @@ class Handler(SimpleHTTPRequestHandler):
             if conn.execute('SELECT id FROM predictions WHERE user_id=? AND request_id=?', (session['user_id'], request_id)).fetchone():
                 pass
             else:
-                if time.time() >= end - 5:
+                if time.time() >= end - cutoff:
                     raise ValueError('Betting closed. Bets must be placed at least 5 seconds before the interval ends.')
                 prediction_id = secrets.token_hex(16)
                 conn.execute('INSERT INTO predictions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', (prediction_id, session['user_id'], request_id, coin, market_id, side, start, end, strike, cents, contracts, cost, now))

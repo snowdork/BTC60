@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const hour=1800000000;
 function setup(){
  const nodes=new Map(),requests=[];
- function node(){return {value:'',children:[],handlers:{},disabled:false,focus(){this.focused=true;},setAttribute(key,value){this[key]=value;},append(...items){this.children.push(...items);if(!this.value&&items[0]?.value)this.value=items[0].value;},replaceChildren(...items){this.children=[];this.value='';this.append(...items);},addEventListener(event,fn){this.handlers[event]=fn;}};}
+ function node(){return {value:'',textContent:'',hidden:false,children:[],handlers:{},disabled:false,style:{setProperty(key,value){this[key]=value;}},focus(){this.focused=true;},setAttribute(key,value){this[key]=value;},getAttribute(key){return this[key];},querySelector(){return null;},append(...items){this.children.push(...items);if(!this.value&&items[0]?.value)this.value=items[0].value;},replaceChildren(...items){this.children=[];this.value='';this.append(...items);},addEventListener(event,fn){this.handlers[event]=fn;},scrollIntoView(){}};}
  const get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};
  const period=(start,id,state='final')=>({id,starts_at:start,ends_at:start+3600,state,participants:1,prizes:[],mine:{rank:1,score_cents:-5000,pending:0},winners:state==='final'?[{name:'<Player>',score_cents:-5000}]:[],leaders:[{rank:1,name:'<Player>',score_cents:-5000,predictions:1,pending:0}]});
  const data={wallet:{remaining_cents:1000000,net_cents:0,resets_at:hour-hour%86400+86400,starts_at:hour,day_starts_at:hour-hour%86400,dailyCredits:10000,hourlyCredits:10000,dailyBonusEligible:true,dailyBonusCredits:10000,playedHours:0,hourGranted:false,hourBonusPending:true,hourBonusCredits:10000,reset_pending:false},daily:{id:99,starts_at:hour-hour%86400,ends_at:hour-hour%86400+86400,state:'open',participants:0,prizes:[],mine:null,winners:[],leaders:[]},previousDaily:{id:98,starts_at:hour-hour%86400-86400,ends_at:hour-hour%86400,state:'final',participants:1,prizes:[],mine:null,winners:[{name:'Champ',score_cents:25000}],leaders:[{rank:1,name:'Champ',score_cents:25000,predictions:2,pending:0}]},dayReset:{starts_at:hour-hour%86400-86400,processed_at:hour-hour%86400+30,finalized:1,participants:1},contests:[period(hour,3,'open'),period(hour-3600,2),period(hour-7200,1)],prizes:[],next_before:hour-7200};
@@ -99,4 +99,27 @@ test('find hour rejects future dates without navigating',async()=>{
  s.get('contest-find-panel').handlers.submit({preventDefault(){}});await s.flush();
  assert.equal(s.requests.length,count);
  assert.match(s.get('contest-find-error').textContent,/current or previous/);
+});
+
+test('leaderboard search filters players and settlement chart lists recent hours',async()=>{
+ const s=setup();
+ s.data.contests[0].leaders=[
+  {rank:1,name:'Alpha',score_cents:12000,predictions:2,pending:0},
+  {rank:2,name:'Bravo',score_cents:8000,predictions:1,pending:0},
+  {rank:3,name:'Charlie',score_cents:-500,predictions:3,pending:1},
+ ];
+ await s.flush();
+ assert.equal(s.get('contest-leaders').children.length,3);
+ assert.equal(s.get('contest-podium').children.length,3);
+ assert.ok(s.get('history-chart').children.length>=1);
+ s.get('leaderboard-search').value='bra';
+ s.get('leaderboard-search').handlers.input();
+ assert.equal(s.get('contest-leaders').children.length,1);
+ assert.equal(s.get('contest-leaders').children[0]['data-player'],'Bravo');
+ assert.match(s.get('leaderboard-search-status').textContent,/1 match/);
+ s.get('leaderboard-search').value='zzz';
+ s.get('leaderboard-search').handlers.input();
+ assert.equal(s.get('contest-leaders').children.length,0);
+ assert.equal(s.get('contest-empty').hidden,false);
+ assert.match(s.get('contest-empty').textContent,/No players match/);
 });

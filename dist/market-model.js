@@ -3,6 +3,72 @@
  */
 /* Pure demo market logic, shared by the browser and Node checks. */
 (function(root) {
+  const BETTING_CUTOFF_MS=5000;
+  const DEFAULT_MAX_PRICE_AGE_MS=15000;
+  const MAX_FUTURE_QUOTE_SKEW_MS=5000;
+  const MINUTE_MS=60000;
+  const HOUR_MS=3600000;
+  const DAY_MS=86400000;
+  const MARKET_DURATIONS=[60,15,30,5];
+  const LONG_MARKET_DURATIONS=[240,720,1440];
+  const PLAY_DURATIONS=[...MARKET_DURATIONS,...LONG_MARKET_DURATIONS];
+  /** True when minutes is an offered short or Interval-only long play. */
+  function isPlayDuration(minutes){return PLAY_DURATIONS.includes(Number(minutes));}
+  /** True for multi-hour Interval-only windows that stay off the Hour grid. */
+  function isLongPlay(minutes){return LONG_MARKET_DURATIONS.includes(Number(minutes));}
+  /** Compact control label: `15` / `4h`. */
+  function durationValueLabel(minutes){return isLongPlay(minutes)?`${minutes/60}`:String(minutes);}
+  /** Unit suffix for duration controls and clocks. */
+  function durationUnitLabel(minutes){return isLongPlay(minutes)?'h':'min';}
+  /** Accessible duration phrase for aria labels and titles. */
+  function durationPhrase(minutes){return isLongPlay(minutes)?`${minutes/60}-hour`:`${minutes}-minute`;}
+  /** Format a remaining or elapsed span for countdowns and locked-interval labels. */
+  function formatRemaining(ms){
+    const total=Math.max(0,Math.floor(ms/1000));
+    if(total>=3600){
+      const hours=Math.floor(total/3600),minutes=Math.floor((total%3600)/60),seconds=total%60;
+      return seconds?`${hours}h ${minutes}m ${String(seconds).padStart(2,'0')}s`:`${hours}h ${minutes}m`;
+    }
+    return `${Math.floor(total/60)}m ${String(total%60).padStart(2,'0')}s`;
+  }
+  /** Compact badge copy for tickets, history, and pending rows (`15 MIN` / `4h`). */
+  function formatPlayBadge(minutes){
+    return isLongPlay(minutes)?`${Number(minutes)/60}h`:`${Number(minutes)} MIN`;
+  }
+  /** Build Starts/Ends countdown copy shared by Hour cards and Interval detail. */
+  function formatCountdown({status,startsAt,endsAt,now,cutoffSeconds=BETTING_CUTOFF_MS/1000}){
+    if(status==='settled')return 'Interval ended';
+    const queued=status==='queued';
+    const boundary=queued?startsAt:endsAt;
+    const seconds=Math.max(0,Math.ceil((boundary-now)/1000));
+    if(!Number.isFinite(seconds))return 'Waiting for interval time';
+    return `${queued?'Starts in':'Ends in'} ${formatRemaining(seconds*1000)}${!queued&&seconds<=cutoffSeconds?' · Betting closed':''}`;
+  }
+  /** Format game credits for shared ticket/contest readouts. */
+  function formatCredits(value,{signed=false}={}){
+    const absolute=Math.abs(Number(value)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+    if(!signed)return absolute;
+    const amount=Number(value)||0;
+    return `${amount>0?'+':amount<0?'−':''}${absolute}`;
+  }
+  /** Build the latest settled contest results for the HUD win/loss trend strip. */
+  function recentPredictionTrend(predictions,{limit=6}={}){
+    return (Array.isArray(predictions)?predictions:[])
+      .filter(p=>p&&p.mode==='contest'&&p.settled_at!=null&&Number.isFinite(p.cost_cents)&&(p.outcome==='up'||p.outcome==='down')&&(p.side==='up'||p.side==='down'))
+      .sort((a,b)=>(b.settled_at-a.settled_at)||(b.ends_at-a.ends_at)||String(b.id||'').localeCompare(String(a.id||'')))
+      .slice(0,limit)
+      .map(p=>{
+        const minutes=Number(String(p.market_id||'').split('-')[0])||Math.round((p.ends_at-p.starts_at)/60);
+        const won=p.outcome===p.side;
+        const netCents=won?(Number(p.payout_cents)||0)-p.cost_cents:-p.cost_cents;
+        return {
+          id:p.id,coin:p.coin,side:p.side,minutes,won,netCents,
+          interval:isPlayDuration(minutes)?`${durationValueLabel(minutes)}${isLongPlay(minutes)?'h':'m'}`:`${minutes}m`,
+          amount:formatCredits(netCents/100,{signed:true}),
+        };
+      });
+  }
+  let plotCache={key:'',value:null};
   const markets = [
     {id:'60-0',minutes:60,start:'17:00',end:'18:00',status:'open',strike:67450,up:68,remaining:'17m 48s'},
     {id:'30-0',minutes:30,start:'17:00',end:'17:30',status:'settled',strike:67450,close:67512,up:54},
@@ -67,7 +133,7 @@
     if(model.paused)return {ready:false,reason:'Chart paused',age};
     if(model.feedConnection!=='connected')return {ready:false,reason:'Price feed disconnected',age};
     if(age===null||!Number.isFinite(model.spot)||model.spot<=0)return {ready:false,reason:'Waiting for live price',age};
-    if(now-model.priceUpdatedAt>(model.coin?.maxPriceAgeMs||15000)||model.priceUpdatedAt>now+5000)return {ready:false,reason:'Price feed stale',age};
+    if(now-model.priceUpdatedAt>(model.coin?.maxPriceAgeMs||DEFAULT_MAX_PRICE_AGE_MS)||model.priceUpdatedAt>now+MAX_FUTURE_QUOTE_SKEW_MS)return {ready:false,reason:'Price feed stale',age};
     if(model.historyStatus==='error')return {ready:false,reason:'Benchmark history unavailable',age};
     if(model.pricingHistoryStatus==='error')return {ready:false,reason:'Odds history unavailable · reconnect',age};
     if(model.pricingHistoryStatus==='loading')return {ready:false,reason:'Loading odds history',age};
@@ -75,7 +141,7 @@
     if(!model.quoteReady||!Number.isInteger(market.up))return {ready:false,reason:'Purchase quote unavailable',age};
     // Reject invalid order state before any monetary arithmetic.
     if(market.status!=='open'||!Number.isFinite(market.endsAt)||now>=market.endsAt)return {ready:false,reason:'Market closed',age};
-    if(!allowLocked&&now>=market.endsAt-5000)return {ready:false,reason:'Betting closed · final 5 seconds',age};
+    if(!allowLocked&&now>=market.endsAt-BETTING_CUTOFF_MS)return {ready:false,reason:'Betting closed · final 5 seconds',age};
     return {ready:true,reason:'Ready',age};
   }
   /** Validate server purchase quote configuration before enabling model quotes. */ function configure(config){
@@ -87,16 +153,23 @@
   function adjacentMarkets(minutes,anchor,now,candles=[]){
     const duration=minutes*60000,start=Math.floor(anchor/duration)*duration;
     const closes=new Map(candles.filter(c=>Array.isArray(c)&&Number.isFinite(c[4])&&c[4]>0&&c[0]*1000+60000<=now).map(c=>[c[0]*1000+60000,c[4]]));
+    const period=minutes>=240?DAY_MS:HOUR_MS;
     const /** Format the interval's UTC hour and minute. */ time=t=>new Date(t).toISOString().slice(11,16);
     return [-1,0,1].map((offset)=>{
       const startsAt=start+offset*duration,endsAt=startsAt+duration;
       const status=now>=endsAt?'settled':now>=startsAt?'open':'queued';
-      return {id:`${minutes}-${Math.floor((startsAt%3600000+3600000)%3600000/duration)}`,minutes,startsAt,endsAt,start:time(startsAt),end:time(endsAt),status,
+      const index=Math.floor(((startsAt%period)+period)%period/duration);
+      return {id:`${minutes}-${index}`,minutes,startsAt,endsAt,start:time(startsAt),end:time(endsAt),status,
         strike:status==='queued'?null:closes.get(startsAt)??null,close:status==='settled'?(closes.get(endsAt)??null):null,up:50};
     });
   }
   /** Combine minute history with observed one-second prices and align the live edge to display time. */
   function minutePlot(candles,start,end,now,live=null,secondPoints=[],benchmarks=null){
+    const lastCandle=candles?.length?candles[candles.length-1]:null;
+    const lastSecond=secondPoints?.length?secondPoints[secondPoints.length-1]:null;
+    const cacheKey=[start,end,Math.floor(now/1000),candles?.length||0,lastCandle?.[0],lastCandle?.[4],
+      secondPoints?.length||0,lastSecond?.t,lastSecond?.price,live?.t,live?.price,benchmarks?.strike,benchmarks?.close].join('|');
+    if(plotCache.key===cacheKey)return plotCache.value;
     const byMinute=new Map();
     for(const c of candles){
       if(!Array.isArray(c)||c.length<5||!Number.isFinite(c[0]))continue;
@@ -125,7 +198,7 @@
     }
     const samples=[...byTime.values()].sort((a,b)=>a.t-b.t);
     const lastClose=closes.at(-1);
-    if(now>=start&&now<end&&live&&Number.isFinite(live.price)&&live.price>0&&Number.isFinite(live.t)&&live.t>=start-60000&&live.t<=now+5000&&(!lastClose||now>lastClose.t)){
+    if(now>=start&&now<end&&live&&Number.isFinite(live.price)&&live.price>0&&Number.isFinite(live.t)&&live.t>=start-MINUTE_MS&&live.t<=now+MAX_FUTURE_QUOTE_SKEW_MS&&(!lastClose||now>lastClose.t)){
       // Quote timestamps are observations, not the playhead. Small provider clock
       // differences and gaps between trades must not pull the live edge backwards.
       const price=!lastClose||live.t>lastClose.t?live.price:lastClose.price;
@@ -151,7 +224,11 @@
     for(const p of samples){low=Math.min(low,p.price);high=Math.max(high,p.price);}
     if(strike!=null){low=Math.min(low,strike);high=Math.max(high,strike);}
     if(close!=null){low=Math.min(low,close);high=Math.max(high,close);}
-    if(low===Infinity)return {line:'',up:'',down:'',tip:null,count:0,secondCount:0,samples:[],guides:[]};
+    if(low===Infinity){
+      const empty={line:'',up:'',down:'',tip:null,count:0,secondCount:0,samples:[],guides:[]};
+      plotCache={key:cacheKey,value:empty};
+      return empty;
+    }
     const pad=Math.max((high-low)*.08,high*.000001);low-=pad;high+=pad;
     const /** Project a timestamp onto the interval's horizontal axis. */ x=t=>(t-start)/(end-start)*1000;
     const /** Project a price using the range of recorded minute highs and lows. */ y=p=>116-(p-low)/(high-low)*102;
@@ -169,9 +246,18 @@
     if(strike!=null)guides.push({kind:'start',price:strike,y:y(strike),path:`M0,${y(strike).toFixed(3)}H1000`});
     if(close!=null&&now>=end)guides.push({kind:'close',price:close,y:y(close),path:`M0,${y(close).toFixed(3)}H1000`});
     const last=samples.at(-1);
-    return {line,...paths,tip:last?{x:x(last.t),y:y(last.price),price:last.price}:null,low,high,count:bars.length,secondCount:recorded.length,samples,guides,start,end};
+    const value={line,...paths,tip:last?{x:x(last.t),y:y(last.price),price:last.price}:null,low,high,count:bars.length,secondCount:recorded.length,samples,guides,start,end};
+    plotCache={key:cacheKey,value};
+    return value;
   }
-  const model={markets,quote,outcome,estimateChances,minuteVolatility,normalCDF,calibratedProbability,dataStatus,configure,adjacentMarkets,minutePlot,quoteReady:false,initialBalance:10000,spot:67528.50,coin:typeof window!=='undefined'?window.PredictCoins.available[0]:null};
+  /** Shared settlement open/close for overview and detail cards. */
+  function settlementBenchmarks(market){
+    return {strike:Number.isFinite(market.strike)?market.strike:null,close:Number.isFinite(market.close)?market.close:null};
+  }
+  const model={markets,quote,outcome,estimateChances,minuteVolatility,normalCDF,calibratedProbability,dataStatus,configure,adjacentMarkets,minutePlot,settlementBenchmarks,
+    formatRemaining,formatCountdown,formatCredits,formatPlayBadge,recentPredictionTrend,isPlayDuration,isLongPlay,durationValueLabel,durationUnitLabel,durationPhrase,
+    BETTING_CUTOFF_MS,DEFAULT_MAX_PRICE_AGE_MS,MAX_FUTURE_QUOTE_SKEW_MS,MINUTE_MS,HOUR_MS,DAY_MS,MARKET_DURATIONS,LONG_MARKET_DURATIONS,PLAY_DURATIONS,
+    quoteReady:false,initialBalance:10000,spot:67528.50,coin:typeof window!=='undefined'?window.PredictCoins.available[0]:null};
   if (typeof module !== 'undefined' && module.exports) module.exports=model;
   else root.PredictModel=model;
 })(typeof globalThis!=='undefined'?globalThis:this);

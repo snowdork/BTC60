@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="theme.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Prediction-Den · Predict60</title>
+  <meta name="description" content="Prediction-Den is the Predict60 player chat room. Coming soon.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="responsive.css">
+  <link rel="stylesheet" href="brand.css">
+  <link rel="stylesheet" href="metal.css">
+  <link rel="stylesheet" href="prediction-den.css">
+  <script defer src="account.js"></script>
+  <script defer src="community.js"></script>
+  <link rel="icon" href="assets/brand/p60-mark.svg" type="image/svg+xml">
+</head>
+<body class="prediction-den-page" data-requires-login>
+  <header class="topbar den-topbar">
+    <a class="brand" href="categories.html">
+      <img class="p60-mark" src="assets/brand/p60-mark.svg" width="66" height="36" alt="">
+      <span>Predict60<small>PREDICTION-DEN</small></span>
+    </a>
+    <nav aria-label="Prediction-Den navigation">
+      <a href="index.html?category=crypto">Make a prediction</a>
+      <a href="contests.html">Contests</a>
+      <a href="portfolio.html">History</a>
+      <button class="theme-toggle" data-theme-toggle type="button" aria-label="Switch to light mode">☼</button>
+      <span class="signed-in-name" data-account-name hidden></span>
+      <button data-logout type="button" class="account-link logout-control">Log out</button>
+    </nav>
+  </header>
+  <main class="den-main">
+    <section class="den-hero" aria-labelledby="den-title">
+      <p class="eyebrow">PLAYER CHAT · STUB</p>
+      <h1 id="den-title">Prediction-Den</h1>
+      <p class="den-lead">Talk the next move with other players. Chat is not live yet — this desk is reserved for the rollout.</p>
+    </section>
+    <section class="den-shell" aria-label="Prediction-Den chat stub" aria-disabled="true">
+      <aside class="den-rooms" aria-label="Chat rooms">
+        <h2>Rooms</h2>
+        <ul>
+          <li aria-current="true"><span>General desk</span><small>Soon</small></li>
+          <li><span>Bitcoin calls</span><small>Soon</small></li>
+          <li><span>Long plays</span><small>Soon</small></li>
+        </ul>
+      </aside>
+      <div class="den-stage">
+        <div class="den-thread" role="log" aria-live="polite" aria-relevant="additions">
+          <div class="den-empty">
+            <strong>The Den is quiet for now.</strong>
+            <p>When chat opens, settled calls, long-play reads, and contest chatter land here. No live messaging yet.</p>
+          </div>
+        </div>
+        <form class="den-composer" aria-label="Chat composer stub">
+          <label class="sr-only" for="den-message">Message</label>
+          <input id="den-message" name="message" type="text" placeholder="Prediction-Den opens soon" disabled>
+          <button type="submit" disabled>Send</button>
+        </form>
+      </div>
+    </section>
+    <p class="den-footnote" role="status">Stub only · No messages are sent or stored.</p>
+  </main>
+</body>
+</html>

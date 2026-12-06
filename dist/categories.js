@@ -33,12 +33,14 @@
     const {categories}=await response.json();
     if(!Array.isArray(categories)||!categories.length)throw Error('No categories available');
     const marketOrder={crypto:0,oil:1,weather:2};
+    const selectedDesk=new URLSearchParams(location.search||'').get('desk');
     categories.sort((a,b)=>(marketOrder[a.id]??3)-(marketOrder[b.id]??3));
     document.getElementById('category-options').replaceChildren(...categories.map(category=>{
       const comingSoon=category.availability==='coming_soon';
       const link=document.createElement(comingSoon?'article':'a');link.className='category-card';link.dataset.category=category.id;
       // Render a non-navigable article for dormant categories rather than a market link.
       if(comingSoon){link.dataset.availability='coming_soon';link.setAttribute('aria-label',`${category.name} — Coming soon`);}else link.href=`index.html?category=${encodeURIComponent(category.id)}`;
+      if(selectedDesk&&selectedDesk===category.id){link.dataset.selected='true';link.setAttribute('aria-current','page');}
       link.style.setProperty('--category-accent',category.accent);link.style.setProperty('--category-background',category.background);
       const icon=document.createElement('span');icon.className='category-icon';icon.innerHTML=icons[category.icon]||'<span aria-hidden="true">↗</span>';
       const planned=category.id==='weather'?(category.cities||[]).map(city=>({symbol:city.name,name:city.name})):(category.instruments||[]);

@@ -7,20 +7,96 @@
   const /** Format integer hundredths of a credit. */ credits=cents=>(cents/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const /** Format an hourly gain or loss. */ signed=cents=>(cents>0?'+':'')+credits(cents);
   const /** Describe a gift-card pool or award in USD. */ prizeLabel=p=>`$${(p.amount/100).toFixed(2)} gift card`;
-  let snapshot=null,busy=false,before=null,chooseHour=null,followCurrent=true,recent=[],selectedHour=null;
-  /** Fill a standings table body from top-10 leader rows. */ function fillLeaders(bodyId,emptyId,period){
-    $(bodyId).replaceChildren();
+  let snapshot=null,busy=false,before=null,chooseHour=null,followCurrent=true,recent=[],selectedHour=null,playerQuery='';
+  /** Fill a standings table body from top-10 leader rows. */ function fillLeaders(bodyId,emptyId,period,{searchable=false}={}){
+    const body=$(bodyId);body.replaceChildren();
+    const query=searchable?playerQuery.trim().toLowerCase():'';
+    let visible=0;
     for(const row of period?.leaders||[]){
+      const match=!query||row.name.toLowerCase().includes(query);
+      if(searchable&&!match)continue;
+      visible+=1;
       const tr=document.createElement('tr');
       if(row.rank<=3)tr.className='podium-'+row.rank;
+      tr.setAttribute('data-player',row.name);
       const rank=document.createElement('td');
       rank.textContent=String(row.rank);
       if(row.rank===1)rank.setAttribute('data-medal','1');
       tr.append(rank);
       for(const value of [row.name,signed(row.score_cents),row.predictions,row.pending]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
-      $(bodyId).append(tr);
+      body.append(tr);
     }
-    $(emptyId).hidden=!!period?.leaders?.length;
+    const empty=$(emptyId);
+    if(searchable){
+      empty.hidden=visible>0;
+      empty.textContent=period?.leaders?.length?(query?'No players match that search.':'No entries in this hour.'):(query?'No players match that search.':'No entries in this hour.');
+      const status=$('leaderboard-search-status');
+      if(status)status.textContent=query?(visible?`${visible} match${visible===1?'':'es'} in top 10`:'No matches in top 10'):'';
+    }else{
+      empty.hidden=!!period?.leaders?.length;
+    }
+  }
+  /** Render a compact podium for the selected hour's top three. */ function renderPodium(period){
+    const podium=$('contest-podium');
+    if(!podium)return;
+    podium.replaceChildren();
+    const leaders=(period?.leaders||[]).filter(row=>row.rank<=3).slice(0,3);
+    if(!leaders.length){podium.hidden=true;podium.setAttribute('aria-hidden','true');return;}
+    podium.hidden=false;podium.setAttribute('aria-hidden','false');
+    const order=leaders.length>=3?[leaders.find(r=>r.rank===2),leaders.find(r=>r.rank===1),leaders.find(r=>r.rank===3)].filter(Boolean):leaders;
+    for(const row of order){
+      const card=document.createElement('article');
+      card.className=`podium-card podium-card-${row.rank}`;
+      card.setAttribute('data-rank',String(row.rank));
+      const place=document.createElement('span');place.className='podium-place';place.textContent=row.rank===1?'1st':row.rank===2?'2nd':'3rd';
+      const name=document.createElement('strong');name.textContent=row.name;
+      const score=document.createElement('span');score.className='podium-score';score.textContent=signed(row.score_cents);
+      card.append(place,name,score);podium.append(card);
+    }
+  }
+  /** Paint a scrollable 24h settlement pulse from recent hours. */ function renderHistoryChart(hours){
+    const chart=$('history-chart');
+    if(!chart)return;
+    chart.replaceChildren();
+    const rows=[...hours].sort((a,b)=>a.starts_at-b.starts_at);
+    if(!rows.length){
+      const empty=document.createElement('p');empty.className='history-chart-empty';empty.textContent='Settlement bars appear as hours close.';
+      chart.append(empty);return;
+    }
+    const scores=rows.map(hour=>{
+      if(hour.mine&&Number.isFinite(hour.mine.score_cents))return hour.mine.score_cents;
+      if(hour.winners?.[0]&&Number.isFinite(hour.winners[0].score_cents))return hour.winners[0].score_cents;
+      return 0;
+    });
+    const peak=Math.max(1,...scores.map(Math.abs));
+    for(const [index,hour] of rows.entries()){
+      const score=scores[index];
+      const button=document.createElement('button');
+      button.type='button';button.className='history-bar';
+      button.setAttribute('role','listitem');
+      button.setAttribute('data-state',hour.state);
+      if(selectedHour===hour.starts_at)button.setAttribute('data-selected','true');
+      button.setAttribute('data-tone',score>0?'up':score<0?'down':'flat');
+      const height=Math.max(8,Math.round(Math.abs(score)/peak*100));
+      if(!button.style)button.style={};
+      if(typeof button.style.setProperty==='function'){
+        button.style.setProperty('--bar',`${height}%`);
+        button.style.setProperty('--rise',`${0.04*index}s`);
+      }else{
+        button.style['--bar']=`${height}%`;
+        button.style['--rise']=`${0.04*index}s`;
+      }
+      button.title=`${utc(hour.starts_at)} · ${hour.state.replaceAll('_',' ')} · ${hour.mine?signed(hour.mine.score_cents):(hour.winners?.[0]?signed(hour.winners[0].score_cents):'—')}`;
+      button.setAttribute('aria-label',button.title);
+      const stem=document.createElement('span');stem.className='history-bar-stem';stem.setAttribute('aria-hidden','true');
+      const label=document.createElement('span');label.className='history-bar-label';label.textContent=utc(hour.starts_at).slice(11,16);
+      const value=document.createElement('span');value.className='history-bar-value';value.textContent=hour.mine?signed(hour.mine.score_cents):(hour.state==='final'?(hour.winners?.[0]?signed(hour.winners[0].score_cents):'0'):'…');
+      button.append(value,stem,label);
+      button.addEventListener('click',()=>jump(hour.starts_at));
+      chart.append(button);
+    }
+    const selected=chart.querySelector('[data-selected="true"]');
+    if(selected)selected.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});
   }
   /** Build period choices while retaining the selection within the loaded history page. */ function periods(){
     const selected=$('contest-period').value;
@@ -83,10 +159,14 @@
     $('contest-prize-pool').textContent=period?.prizes.length?`Reserved pools: ${period.prizes.map(p=>prizeLabel(p)+' · '+p.description).join(' / ')}`:'Recognition only · No prize pool scheduled.';
     $('contest-mine').textContent=period?.mine?`Your rank: ${period.mine.rank} · ${signed(period.mine.score_cents)} credits won / lost · ${period.mine.pending} pending`:'You have no entries in this hour.';
     $('contest-winner').textContent=period?.state==='final'?(period.winners.length?`Winner${period.winners.length>1?'s':''}: ${period.winners.map(row=>row.name).join(', ')} · ${signed(period.winners[0].score_cents)} net credits`:'No winner — no entries.'):'Winner declared after all hourly predictions settle.';
-    fillLeaders('contest-leaders','contest-empty',period);
+    renderPodium(period);
+    fillLeaders('contest-leaders','contest-empty',period,{searchable:true});
+    const historyHours=recent.filter(p=>p.state!=='upcoming'&&p.starts_at>snapshot.wallet.starts_at-86400&&p.starts_at<=snapshot.wallet.starts_at);
+    renderHistoryChart(historyHours);
     $('contest-history').replaceChildren();
-    for(const hour of recent.filter(p=>p.state!=='upcoming'&&p.starts_at>snapshot.wallet.starts_at-86400&&p.starts_at<=snapshot.wallet.starts_at)){
+    for(const hour of historyHours.slice().reverse()){
       const tr=document.createElement('tr'),cell=document.createElement('td'),button=document.createElement('button');
+      if(selectedHour===hour.starts_at)tr.className='history-selected';
       button.type='button';button.textContent=utc(hour.starts_at);button.addEventListener('click',()=>{jump(hour.starts_at);});cell.append(button);tr.append(cell);
       const winner=hour.state==='final'?(hour.winners.map(row=>row.name).join(', ')||'No entries'):'Pending';
       for(const value of [hour.mine?signed(hour.mine.score_cents):'—',hour.mine?.pending||0,hour.state.replaceAll('_',' '),winner]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
@@ -127,6 +207,10 @@
   $('contest-older').addEventListener('click',()=>{if(busy||snapshot?.next_before==null)return;followCurrent=false;before=snapshot.next_before;refresh();});
   $('contest-prev').addEventListener('click',()=>{if(selectedHour!==null)jump(selectedHour-3600);});
   $('contest-next').addEventListener('click',()=>{if(selectedHour!==null&&selectedHour<snapshot.wallet.starts_at)jump(selectedHour+3600);});
+  $('leaderboard-search')?.addEventListener('input',()=>{playerQuery=$('leaderboard-search').value||'';if(snapshot){
+    const period=snapshot.contests.find(p=>String(p.id)===$('contest-period').value);
+    fillLeaders('contest-leaders','contest-empty',period,{searchable:true});
+  }});
   /** Open the date-time lookup only when requested. */
   $('contest-find').addEventListener('click',()=>{
     const panel=$('contest-find-panel');

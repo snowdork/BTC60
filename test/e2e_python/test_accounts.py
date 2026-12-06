@@ -114,7 +114,7 @@ def test_password_visibility_controls_preserve_typed_values(page: Page):
     expect(confirmation).to_have_value(ACCOUNT['password'])
 
 
-@pytest.mark.parametrize('protected_path', ['/categories.html', '/index.html', '/password.html', '/contests.html'])
+@pytest.mark.parametrize('protected_path', ['/categories.html', '/index.html', '/password.html', '/contests.html', '/prediction-den.html'])
 def test_signed_out_visitors_cannot_open_protected_pages(page: Page, protected_path: str):
     """Direct protected navigation returns guests to the welcome page."""
     page.goto(protected_path)

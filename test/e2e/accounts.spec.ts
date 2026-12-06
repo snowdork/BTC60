@@ -98,7 +98,7 @@ test('password visibility controls preserve typed values', async ({ page }) => {
   await expect(confirmation).toHaveValue(account.password);
 });
 
-for (const protectedPath of ['/categories.html', '/index.html', '/password.html', '/contests.html']) {
+for (const protectedPath of ['/categories.html', '/index.html', '/password.html', '/contests.html', '/prediction-den.html']) {
   test(`signed-out visitors cannot open ${protectedPath}`, async ({ page }) => {
     await page.goto(protectedPath);
     await expect(page).toHaveURL(/\/welcome\.html$/);

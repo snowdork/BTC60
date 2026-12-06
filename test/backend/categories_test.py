@@ -17,14 +17,14 @@ class CategoryMigrationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, patch.object(server, 'DB', Path(folder) / 'upgrade.sqlite3'):
             server.initialize()
             with server.connect() as conn:
-                conn.execute('DELETE FROM catalog_migrations WHERE version=6')
-                conn.execute("UPDATE coins SET enabled=0 WHERE symbol IN ('LINK','AVAX','SUI')")
-                conn.execute("DELETE FROM coins WHERE symbol='SUI'")
+                conn.execute('DELETE FROM catalog_migrations WHERE version IN (6,7)')
+                conn.execute("UPDATE coins SET enabled=0 WHERE symbol IN ('LINK','AVAX','SUI','BNB','UNI','PEPE','TRUMP','WLFI')")
+                conn.execute("DELETE FROM coins WHERE symbol IN ('SUI','BNB','UNI','PEPE','WLFI')")
                 conn.execute("UPDATE coins SET name='My Bitcoin' WHERE symbol='BTC'")
             server.initialize()
             with server.connect() as conn:
                 symbols = [row[0] for row in conn.execute("SELECT symbol FROM coins WHERE category='crypto' AND enabled=1 ORDER BY sort_order,symbol")]
-                self.assertEqual(symbols, ['BTC','ETH','SOL','XRP','DOGE','ADA','LTC','LINK','AVAX','SUI'])
+                self.assertEqual(symbols, ['BTC','ETH','SOL','XRP','BNB','DOGE','ADA','LTC','LINK','AVAX','SUI','UNI','PEPE','TRUMP','WLFI'])
                 self.assertEqual(conn.execute("SELECT name FROM coins WHERE symbol='BTC'").fetchone()[0], 'My Bitcoin')
                 conn.execute("UPDATE coins SET enabled=0 WHERE symbol='LINK'")
                 conn.execute("UPDATE coins SET name='My Sui' WHERE symbol='SUI'")
@@ -33,6 +33,7 @@ class CategoryMigrationTest(unittest.TestCase):
                 self.assertEqual(conn.execute("SELECT enabled FROM coins WHERE symbol='LINK'").fetchone()[0], 0)
                 self.assertEqual(conn.execute("SELECT name FROM coins WHERE symbol='SUI'").fetchone()[0], 'My Sui')
                 self.assertEqual(conn.execute('SELECT count(*) FROM catalog_migrations WHERE version=6').fetchone()[0], 1)
+                self.assertEqual(conn.execute('SELECT count(*) FROM catalog_migrations WHERE version=7').fetchone()[0], 1)
 
     def test_ten_coin_upgrade_keeps_custom_coins_within_capacity(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(server, 'DB', Path(folder) / 'custom.sqlite3'):
@@ -43,7 +44,7 @@ class CategoryMigrationTest(unittest.TestCase):
                 conn.execute("INSERT INTO coins(symbol,name,product,precision,demo_base,enabled) VALUES('CUSTOM','Custom','CUSTOM-USD',2,1,1)")
             server.initialize()
             with server.connect() as conn:
-                self.assertEqual(conn.execute("SELECT count(*) FROM coins WHERE category='crypto' AND enabled=1").fetchone()[0], 10)
+                self.assertEqual(conn.execute("SELECT count(*) FROM coins WHERE category='crypto' AND enabled=1").fetchone()[0], 15)
                 self.assertEqual(conn.execute("SELECT enabled FROM coins WHERE symbol='CUSTOM'").fetchone()[0], 1)
                 self.assertEqual(conn.execute("SELECT enabled FROM coins WHERE symbol='SUI'").fetchone()[0], 0)
 

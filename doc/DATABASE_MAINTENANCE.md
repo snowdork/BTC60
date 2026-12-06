@@ -22,7 +22,7 @@ Stop `src/backend/server.py` and any other SQLite clients before `init` or `rese
 
 By default the database is `data/p60.sqlite3`, and backups go under `data/backups/`. Both are excluded from Git. Backup files have owner-only read/write permissions and UTC timestamps. The reset command always creates a backup when the target already exists, builds a fresh database first, and uses SQLite's backup API to replace it without manual WAL-file deletion.
 
-Use `--db /path/to/test.sqlite3` for a separate database; `PREDICT60_DB` is also supported. `P60_DB` is also supported, with legacy `BTC60_DB` as the final environment fallback. If no database path is configured and `data/p60.sqlite3` does not exist, an existing `data/btc60.sqlite3` remains in use. For the backup command only, `--backup-dir /path/to/backups` changes the destination. These commands never push, deploy, or send data externally. TRUMP remains disabled; LINK, AVAX and SUI join the original seven default crypto selections.
+Use `--db /path/to/test.sqlite3` for a separate database; `PREDICT60_DB` is also supported. `P60_DB` is also supported, with legacy `BTC60_DB` as the final environment fallback. If no database path is configured and `data/p60.sqlite3` does not exist, an existing `data/btc60.sqlite3` remains in use. For the backup command only, `--backup-dir /path/to/backups` changes the destination. These commands never push, deploy, or send data externally. The default crypto set is fifteen instruments, including BNB, UNI, PEPE, TRUMP and WLFI after migration 7.
 
 A reset invalidates all sessions and removes all users, prediction records, settlements, and custom coin edits. The backup retains the previous state. It is never run implicitly by `init` or server startup.
 

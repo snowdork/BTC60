@@ -21,6 +21,56 @@ test('missing exact detail boundaries never inherit a nearby candle',()=>{
  const [last,current]=adjacentMarkets(5,330000,330000,[[180,90,110,100,105]]);
  assert.equal(last.close,null);assert.equal(current.strike,null);
 });
+test('recentPredictionTrend keeps the latest six settled contest results',()=>{
+ const {recentPredictionTrend}=require('../../src/frontend/market-model.js');
+ const base={mode:'contest',side:'up',outcome:'up',cost_cents:1000,payout_cents:2000,settled_at:100,ends_at:90,starts_at:0,coin:'BTC'};
+ const rows=recentPredictionTrend([
+  {...base,id:'a',market_id:'15-1',settled_at:10},
+  {...base,id:'b',market_id:'60-0',settled_at:50,outcome:'down',payout_cents:0},
+  {...base,id:'c',market_id:'240-0',settled_at:40},
+  {...base,id:'d',market_id:'5-2',settled_at:30,mode:'practice'},
+  {...base,id:'e',market_id:'30-1',settled_at:20},
+  {...base,id:'f',market_id:'720-0',settled_at:60,outcome:'down',payout_cents:0},
+  {...base,id:'g',market_id:'1440-0',settled_at:70},
+  {...base,id:'h',market_id:'15-0',settled_at:null},
+ ],{limit:6});
+ assert.deepEqual(rows.map(row=>row.id),['g','f','b','c','e','a']);
+ assert.equal(rows[0].interval,'24h');
+ assert.equal(rows[0].won,true);
+ assert.equal(rows[0].amount,'+10.00');
+ assert.equal(rows[1].interval,'12h');
+ assert.equal(rows[1].won,false);
+ assert.equal(rows[1].amount,'−10.00');
+ assert.equal(rows[2].interval,'60m');
+ assert.equal(rows.length,6);
+});
+
+test('long interval ids are day-relative and formatRemaining is shared',()=>{
+ const {adjacentMarkets,formatRemaining,formatCountdown,formatCredits,formatPlayBadge,isPlayDuration,isLongPlay,durationPhrase,durationValueLabel,PLAY_DURATIONS,LONG_MARKET_DURATIONS}=require('../../src/frontend/market-model.js');
+ assert.deepEqual(LONG_MARKET_DURATIONS,[240,720,1440]);
+ assert.deepEqual(PLAY_DURATIONS,[60,15,30,5,240,720,1440]);
+ assert.equal(formatRemaining(125000),'2m 05s');
+ assert.equal(formatRemaining(4*3600*1000+90*1000),'4h 1m 30s');
+ assert.equal(formatRemaining(12*3600*1000),'12h 0m');
+ assert.equal(formatPlayBadge(15),'15 MIN');
+ assert.equal(formatPlayBadge(240),'4h');
+ assert.equal(formatCountdown({status:'open',startsAt:0,endsAt:270000,now:0}),'Ends in 4m 30s');
+ assert.equal(formatCountdown({status:'queued',startsAt:125000,endsAt:725000,now:0}),'Starts in 2m 05s');
+ assert.equal(formatCountdown({status:'settled',startsAt:0,endsAt:1,now:2}),'Interval ended');
+ assert.equal(formatCredits(12.5), '12.50');
+ assert.equal(formatCredits(-3,{signed:true}),'−3.00');
+ assert.equal(isPlayDuration(240),true);
+ assert.equal(isLongPlay(60),false);
+ assert.equal(durationPhrase(720),'12-hour');
+ assert.equal(durationValueLabel(1440),'24');
+ const day=Date.UTC(2026,11,6),now=day+5*3600000+30000;
+ const current=adjacentMarkets(240,now,now)[1];
+ assert.equal(current.id,'240-1');
+ assert.equal(current.minutes,240);
+ assert.equal(current.startsAt,day+4*3600000);
+ assert.equal(current.endsAt,day+8*3600000);
+ assert.equal(adjacentMarkets(1440,now,now)[1].id,'1440-0');
+});
 test('minute graphs preserve highs/lows, omit incomplete candles, and split missing minutes',()=>{
  const {minutePlot}=require('../../src/frontend/market-model.js');
  const candles=[[-60,99,101,100,100],[0,95,110,100,105],[120,90,106,105,95],[180,1,1000,95,900]];

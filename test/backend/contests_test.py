@@ -197,6 +197,44 @@ class ContestTest(unittest.TestCase):
             contests.finalize(conn, self.day + 86400)
             self.assertEqual(contests.wallet(conn, 1, self.day + 86400)['remaining_cents'], 1000000)
 
+    def test_enter_accepts_hourly_and_long_prediction_windows(self):
+        """Contest entry supports 5/15/30/60m and Interval-only 4h/12h/24h plays."""
+        cases = (
+            (5, 300),
+            (15, 900),
+            (30, 1800),
+            (60, 3600),
+            (240, 14400),
+            (720, 43200),
+            (1440, 86400),
+        )
+        with server.connect() as conn:
+            for minutes, span in cases:
+                with self.subTest(minutes=minutes):
+                    start = self.day + (3600 if minutes < 240 else 0)
+                    end = start + span
+                    prediction_id = f'window-{minutes}'
+                    conn.execute('INSERT INTO predictions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                                 (prediction_id, 1, prediction_id, 'BTC', f'{minutes}-0', 'up',
+                                  start, end, 100, 50, 100, 5000, start + 60))
+                    contests.enter(conn, prediction_id, 1, 'BTC', start, end, 5000)
+                    row = conn.execute(
+                        'SELECT e.hourly_id,e.daily_id,h.starts_at AS hour_start,d.starts_at AS day_start '
+                        'FROM contest_entries e '
+                        'JOIN contests h ON h.id=e.hourly_id '
+                        'JOIN contests d ON d.id=e.daily_id '
+                        'WHERE e.prediction_id=?',
+                        (prediction_id,)).fetchone()
+                    self.assertEqual(row['hour_start'], contests.hour_start(start))
+                    self.assertEqual(row['day_start'], contests.day_start(start))
+
+            with self.assertRaisesRegex(ValueError, 'one GMT day'):
+                contests.enter(conn, 'too-long', 1, 'BTC', self.day, self.day + 86401, 100)
+            with self.assertRaisesRegex(ValueError, 'one GMT day'):
+                contests.enter(conn, 'cross-day', 1, 'BTC', self.day + 86400 - 60, self.day + 86400 + 60, 100)
+            with self.assertRaisesRegex(ValueError, 'Invalid prediction window'):
+                contests.enter(conn, 'inverted', 1, 'BTC', self.day + 3600, self.day, 100)
+
     def test_hourly_reset_is_independent_of_delayed_results_for_all_players(self):
         with server.connect() as conn:
             self.entry(conn, 'pending', user=1)

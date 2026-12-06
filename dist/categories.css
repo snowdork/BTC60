@@ -32,6 +32,7 @@ body[data-category="oil"]{--surface:#221c16;--raised:#2d251d;--border:#d4ad7333;
 @media(max-width:650px){.welcome-auth{grid-template-columns:1fr;gap:16px;margin-bottom:32px}.welcome-auth-choice{padding:24px}}
 @media(prefers-reduced-motion:reduce){.welcome-auth-choice{transition:none}.welcome-auth-choice:hover{transform:none}}
 
+.category-card[data-selected="true"],.category-card[aria-current="page"]{border-color:var(--category-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--category-accent) 35%,transparent)}
 .category-card[data-availability="coming_soon"]{border-style:dashed}
 .category-card[data-availability="coming_soon"]:hover{transform:none;box-shadow:none}
 .category-card[data-availability="coming_soon"] .category-action{color:var(--category-accent)}

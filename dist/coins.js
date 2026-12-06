@@ -11,7 +11,7 @@
       const oilIcon=record.category==='oil'&&['WTI','BRENT','DUBAI','OMAN','BONNY'].includes(record.symbol)?`assets/coins/oil-${record.symbol.toLowerCase()}.svg`:record.icon;
       return Object.freeze({category:'crypto',feed:'coinbase',unit:'USD',...record,icon:oilIcon,enabled:!!record.enabled});
     }));
-    const available=Object.freeze(coins.filter(coin=>coin.enabled&&coin.category===category).slice(0,10));
+    const available=Object.freeze(coins.filter(coin=>coin.enabled&&coin.category===category).slice(0,15));
     const /** Find an instrument by symbol, falling back to the first available catalog entry. */ getCoin=symbol=>coins.find(coin=>coin.symbol===symbol)||available[0]||coins[0];
     const formatters=new Map();
     /** Reuse currency formatters by catalog precision during live price updates. */

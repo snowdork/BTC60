@@ -8,15 +8,16 @@ async function run(protocol,fetch,category='crypto',accountOptions={}){
  const elements=new Map(),loaded=[],buttons=[],listeners=new Map(),timers=[];
  let now=1800000300000,durationWrites=0;
  const element=id=>{if(!elements.has(id))elements.set(id,{textContent:'Connecting…',hidden:true,addEventListener(){},append(){},replaceChildren(...children){buttons.push(...children);},querySelectorAll(){return buttons;},setAttribute(){},dataset:{}});return elements.get(id);};
- const durationButtons=[60,30,15,5].map(minutes=>({dataset:{detailDuration:String(minutes)},attributes:{},setAttribute(name,value){durationWrites++;this.attributes[name]=value;}}));
+ const durationButtons=[60,30,15,5,240,720,1440].map(minutes=>({dataset:{detailDuration:String(minutes)},attributes:{},setAttribute(name,value){durationWrites++;this.attributes[name]=value;}}));
  const document={querySelectorAll:selector=>selector==='[data-detail-duration]'?durationButtons:[],body:{dataset:{},style:{setProperty(){}}},getElementById:id=>pageIds.has(id)?element(id):null,querySelector:()=>element('picker'),createElement:()=>({dataset:{},attributes:{},setAttribute(name,value){this.attributes[name]=value;},addEventListener(){},append(){}}),head:{append(script){loaded.push(script.src);script.onload();}}};
- const context={document,location:{protocol,search:'?category='+category,reload(){}},window:{addEventListener(name,handler){listeners.set(name,handler);},Predict60Account:{loaded:Promise.resolve(),user:{},predictions:[],...accountOptions},PredictCoinCatalog:{createCatalog},PredictModel:{configure(){}}},fetch:async(url,...args)=>url==='/api/categories'?{ok:true,json:async()=>({categories:[{id:'crypto',name:'Crypto'},{id:'oil',name:'Oil'}]})}:fetch(url,...args),URLSearchParams,AbortSignal,AbortController,setTimeout,clearTimeout,setInterval(handler){timers.push(handler);return timers.length;},clearInterval(){},Date:{now:()=>now},Error,TypeError,SyntaxError};
+ const shared=require('../../src/frontend/market-model.js');
+ const context={document,location:{protocol,search:'?category='+category,reload(){}},window:{addEventListener(name,handler){listeners.set(name,handler);},Predict60Account:{loaded:Promise.resolve(),user:{},predictions:[],...accountOptions},PredictCoinCatalog:{createCatalog},PredictModel:{configure(){},PLAY_DURATIONS:shared.PLAY_DURATIONS,durationPhrase:shared.durationPhrase}},fetch:async(url,...args)=>url==='/api/categories'?{ok:true,json:async()=>({categories:[{id:'crypto',name:'Crypto',unit:'USD'},{id:'oil',name:'Oil',unit:'USD/barrel'}]})}:fetch(url,...args),URLSearchParams,AbortSignal,AbortController,setTimeout,clearTimeout,setInterval(handler){timers.push(handler);return timers.length;},clearInterval(){},Date:{now:()=>now},Error,TypeError,SyntaxError};
  await vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../../src/frontend/bootstrap.js'),'utf8'),context);
  return {elements,loaded,window:context.window,document,buttons,durationButtons,listeners,stats:()=>({durationWrites}),tick(value){now=value;timers.forEach(handler=>handler());}};
 }
 test('file preview shows actionable offline state instead of Connecting',async()=>{const {elements,loaded}=await run('file:',()=>assert.fail('Must not fetch from file URLs'));assert.equal(elements.get('startup-help').hidden,false);assert.equal(elements.get('workspace-clock').textContent,'Terminal offline');assert.equal(elements.get('submit-prediction').disabled,true);assert.equal(loaded.length,0);});
 test('network errors and static-server HTML stop startup clearly',async()=>{for(const fetch of [async()=>{throw new TypeError('NetworkError');},async()=>({ok:true,headers:{get:()=> 'text/html'}})]){const {elements,loaded}=await run('http:',fetch);assert.match(elements.get('chart-empty').textContent,/server.py/);assert.equal(elements.get('feed-status').textContent,'UNAVAILABLE');assert.equal(loaded.length,0);}});
-test('database catalog loads before terminal scripts',async()=>{const {elements,loaded}=await run('http:',async()=>({ok:true,headers:{get:()=> 'application/json'},json:async()=>({coins:[{symbol:'TEST',name:'Test',product:'TEST-USD',precision:2,demoBase:100,enabled:1,icon:''}]})}));assert.deepEqual(loaded,['market-model.js','minute-trend.js','segment-card.js','app.js','market-detail.js','btc-chart.js']);assert.equal(elements.has('startup-help'),false);});
+test('database catalog loads before terminal scripts',async()=>{const {elements,loaded}=await run('http:',async()=>({ok:true,headers:{get:()=> 'application/json'},json:async()=>({coins:[{symbol:'TEST',name:'Test',product:'TEST-USD',precision:2,demoBase:100,enabled:1,icon:''}]})}));assert.deepEqual(loaded,['market-model.js','minute-trend.js','segment-card.js','app.js','market-detail.js','btc-chart.js']);assert.equal(elements.has('startup-help'),false);assert.equal(elements.get('market-desk-category').textContent,'Crypto desk');assert.equal(elements.get('market-desk-unit').textContent,'USD');});
 
 test('oil category configures the same framework with only oil instruments',async()=>{
  const {window,document,loaded}=await run('http:',async()=>({ok:true,headers:{get:()=> 'application/json'},json:async()=>({coins:[{symbol:'BTC',name:'Bitcoin',product:'BTC-USD',precision:2,demoBase:100,enabled:1},{symbol:'WTI',name:'WTI',product:'SIM-WTI',precision:2,demoBase:72,enabled:1,category:'oil',feed:'simulated'}]})}),'oil');
@@ -108,13 +109,15 @@ test('duration prediction outlines follow the selected coin, saved directions an
  const records=['BTC','ETH'].map(symbol=>({symbol,name:symbol,product:symbol+'-USD',precision:2,demoBase:100,enabled:1}));
  const result=await run('http:',async()=>({ok:true,headers:{get:()=> 'application/json'},json:async()=>({coins:records})}),'crypto',{
   predictions:[prediction('BTC',15,'up'),prediction('BTC',5,'down'),prediction('BTC',30,'up'),prediction('BTC',30,'down'),
-   prediction('ETH',60,'down'),prediction('BTC',60,'up',{mode:'practice'})]});
+   prediction('BTC',240,'up'),prediction('ETH',60,'down'),prediction('BTC',60,'up',{mode:'practice'})]});
  const model=result.window.PredictModel,account=result.window.Predict60Account;
  const state=minutes=>result.durationButtons.find(button=>Number(button.dataset.detailDuration)===minutes);
  model.coin={symbol:'BTC'};result.listeners.get('coin-change')();
  assert.equal(state(15).dataset.prediction,'up');assert.equal(state(5).dataset.prediction,'down');
  assert.equal(state(30).dataset.prediction,'mixed');assert.equal(state(60).dataset.prediction,'none');
+ assert.equal(state(240).dataset.prediction,'up');
  assert.match(state(30).attributes['aria-label'],/BTC.*Up and Down predictions/);
+ assert.match(state(240).attributes['aria-label'],/4-hour plays for BTC/);
  model.coin={symbol:'ETH'};result.listeners.get('coin-change')();
  assert.equal(state(60).dataset.prediction,'down');
  for(const minutes of [30,15,5])assert.equal(state(minutes).dataset.prediction,'none');

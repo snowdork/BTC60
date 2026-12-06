@@ -8,10 +8,10 @@ test('segments expose prediction, result, and upcoming details actions without n
   const markets=[{id:'60-0',minutes:60,status:'open'},{id:'30-0',minutes:30,status:'settled'},{id:'15-0',minutes:15,status:'queued'}].map(m=>({...m,start:'12:00',end:'13:00',strike:100,close:101}));
   const icons=[{},{},{}];
   const grid={innerHTML:'',dataset:{},querySelectorAll:selector=>selector==='.tier-coin-icon'?icons:[]};
-  const start=source.indexOf('function renderMarkets()');
+  const start=source.indexOf('function renderMarkets(');
   const end=source.indexOf('  /** Estimate the selected interval',start);
-  vm.runInNewContext(source.slice(start,end)+';renderMarkets();',{
-    markets,market:markets[0],$:()=>grid,marketElements:new Map(),window:{PredictSegmentCard:require('../../src/frontend/segment-card.js'),PredictModel:{coin:{feed:'coinbase',icon:'assets/coins/eth.svg',symbol:'ETH'}}},
+  vm.runInNewContext(source.slice(start,end)+';renderMarkets(true);',{
+    markets,market:markets[0],marketsStructureKey:'',marketsStructureSignature:()=>'x',$:()=>grid,marketElements:new Map(),window:{PredictSegmentCard:require('../../src/frontend/segment-card.js'),PredictModel:{coin:{feed:'coinbase',icon:'assets/coins/eth.svg',symbol:'ETH'},MARKET_DURATIONS:[60,15,30,5]}},
     outcome:()=> 'up',price:String,renderSegmentPredictions(){},renderChances(){}
   });
   assert.match(grid.innerHTML,/data-segment-action="60-0"[^>]*>[\s\S]*?<span class="segment-action-label">Predict<\/span><\/button>/);
@@ -68,9 +68,9 @@ test('overview orders all four aligned tiers and exposes all twelve five-minute 
  const model=require('../../src/frontend/market-model.js');
  const markets=model.markets.map(m=>({...m}));
  const grid={innerHTML:'',dataset:{},querySelectorAll:()=>[]};
- const start=source.indexOf('function renderMarkets()'),end=source.indexOf('  /** Estimate the selected interval',start);
- vm.runInNewContext(source.slice(start,end)+';renderMarkets();',{
-  markets,market:markets[0],$:()=>grid,marketElements:new Map(),window:{PredictSegmentCard:require('../../src/frontend/segment-card.js'),PredictModel:{coin:{symbol:'BTC'}}},
+ const start=source.indexOf('function renderMarkets('),end=source.indexOf('  /** Estimate the selected interval',start);
+ vm.runInNewContext(source.slice(start,end)+';renderMarkets(true);',{
+  markets,market:markets[0],marketsStructureKey:'',marketsStructureSignature:()=>'x',$:()=>grid,marketElements:new Map(),window:{PredictSegmentCard:require('../../src/frontend/segment-card.js'),PredictModel:{coin:{symbol:'BTC'},MARKET_DURATIONS:[60,15,30,5]}},
   outcome:model.outcome,price:String,renderSegmentPredictions(){},renderChances(){}
  });
  assert.equal((grid.innerHTML.match(/data-market="5-\d+"/g)||[]).length,12);
@@ -78,6 +78,28 @@ test('overview orders all four aligned tiers and exposes all twelve five-minute 
  assert.match(grid.innerHTML,/role="group" aria-label="Twelve five-minute markets aligned with the hourly chart/);
  assert.equal((grid.innerHTML.match(/data-market="1-\d+"/g)||[]).length,0);
  for(let index=0;index<12;index++)assert.match(grid.innerHTML,new RegExp(`data-segment-action="5-${index}"`));
+});
+
+test('detail-predict opens open Interval markets that are not on the Hour grid',()=>{
+  const start=source.indexOf("window.addEventListener('detail-predict'");
+  const end=source.indexOf("window.addEventListener('coin-change'",start);
+  let opened=0,rendered=0;
+  const dialog={open:false,showModal(){this.open=true;opened++;},close(){this.open=false;}};
+  const long={id:'240-1',minutes:240,status:'open',startsAt:Date.UTC(2026,11,6,4),start:'04:00',end:'08:00'};
+  const listeners=[];
+  const sandbox={markets:[],market:null,side:null,review:{x:1},marketElements:new Map([['other',{card:{classList:{toggle(){}}}}]]),
+    renderTicket(){rendered++;},
+    $:id=>id==='prediction-dialog'?dialog:id==='review-dialog'?{close(){}}:({classList:{toggle(){}}}),
+    window:{addEventListener(type,fn){listeners.push([type,fn]);}}};
+  vm.createContext(sandbox);vm.runInContext(source.slice(start,end),sandbox);
+  const [,fn]=listeners.find(([type])=>type==='detail-predict');
+  fn({detail:{id:long.id,startsAt:long.startsAt,market:long,side:'up'}});
+  assert.equal(sandbox.market,long);
+  assert.equal(sandbox.side,'up');
+  assert.equal(dialog.open,true);
+  assert.equal(opened,1);
+  assert.equal(rendered,1);
+  assert.equal(sandbox.review,null);
 });
 
 test('five-minute Now scrolls the shared hourly timeline instead of an individual row',()=>{
@@ -97,7 +119,7 @@ test('five-minute Now scrolls the shared hourly timeline instead of an individua
 });
 
 test('coin switches keep the hour timeline scroll position',()=>{
- const start=source.indexOf('function renderMarkets()');
+ const start=source.indexOf('function renderMarkets(');
  const end=source.indexOf('  /** Estimate the selected interval',start);
  const hour=Date.UTC(2026,9,12,18);
  const markets=[60,15,30].flatMap(minutes=>[{id:`${minutes}-0`,minutes,status:'open',startsAt:hour,start:'18:00',end:'19:00'}])
@@ -112,13 +134,13 @@ test('coin switches keep the hour timeline scroll position',()=>{
   if(selector==='.tier-coin-icon'||selector==='[data-market]')return [];
   return [];
  }};
- const model={coin:{symbol:'BTC',icon:'btc.svg'},displayHour:hour,hour:`BTC:live:${new Date(hour).toISOString()}`};
+ const model={coin:{symbol:'BTC',icon:'btc.svg'},displayHour:hour,hour:`BTC:live:${new Date(hour).toISOString()}`,MARKET_DURATIONS:[60,15,30,5]};
  vm.runInNewContext(source.slice(start,end)+`
   window.PredictModel.coin={symbol:'ETH',icon:'eth.svg'};
   window.PredictModel.hour='ETH:live:'+new Date(${hour}).toISOString();
-  renderMarkets();
+  renderMarkets(true);
  `,{
-  markets,market:markets[0],$:id=>id==='market-grid'?grid:id==='hour-overview'?timeline:{},
+  markets,market:markets[0],marketsStructureKey:'',marketsStructureSignature:()=>'x',$:id=>id==='market-grid'?grid:id==='hour-overview'?timeline:{},
   marketElements:new Map(),window:{PredictSegmentCard:require('../../src/frontend/segment-card.js'),PredictModel:model},
   outcome:()=>'up',price:String,renderSegmentPredictions(){},renderChances(){}
  });
@@ -165,7 +187,9 @@ test('countdown updates visit pending predictions without scanning settled histo
   const label={textContent:''},lookups=[];
   const pending={id:'pending',start:'12:00',end:'13:00',starts_at:1800000000,ends_at:1800003600};
   const history=Array.from({length:10000},()=>({get settled_at(){throw Error('Countdown scanned settled history');}}));
-  const context={positions:history,pendingPositions:[pending],document:{hidden:false,getElementById:id=>{lookups.push(id);return label;}}};
+  const shared=require('../../src/frontend/market-model.js');
+  const context={positions:history,pendingPositions:[pending],document:{hidden:false,getElementById:id=>{lookups.push(id);return label;}},
+    window:{PredictModel:{formatRemaining:shared.formatRemaining}}};
   vm.runInNewContext(source.slice(start,end)+';renderPendingTimes();',context);
   assert.deepEqual(lookups,['pending-time-pending']);
   assert.match(label.textContent,/12:00–13:00 UTC/);
@@ -177,7 +201,7 @@ test('account updates refresh pending countdowns and remove settled or signed-ou
   const end=source.indexOf("  window.addEventListener('account-update'",start);
   const prediction={id:'one',coin:'BTC',market_id:'60-0',mode:'contest',starts_at:1800000000,ends_at:1800003600,cost_cents:100,settled_at:null};
   const context={account:{user:{id:1},predictions:[prediction]},pendingPositions:[],predictionIndex:new Map(),
-    predictionKey:(...parts)=>parts.join(':'),$:()=>({}),renderLastHourScore(){},renderSegmentPredictions(){},renderPositions(){},renderTicket(){}};
+    predictionKey:(...parts)=>parts.join(':'),$:()=>({}),renderLastHourScore(){},renderPredictionTrend(){},renderSegmentPredictions(){},renderPositions(){},renderTicket(){}};
   vm.createContext(context);vm.runInContext(source.slice(start,end),context);
   context.renderAccount();assert.equal(context.pendingPositions.length,1);
   assert.equal(context.pendingPositions[0].id,'one');
@@ -192,10 +216,11 @@ test('account updates refresh pending countdowns and remove settled or signed-ou
 test('pending and upcoming cards share the placeholder layout without invented prices',()=>{
   const markets=['queued','settled'].map((status,i)=>({id:`15-${i}`,minutes:15,status,start:'12:00',end:'12:15',strike:100,close:null}));
   const grid={innerHTML:'',dataset:{},querySelectorAll:()=>[]};
-  const start=source.indexOf('function renderMarkets()'),end=source.indexOf('  /** Estimate the selected interval',start);
-  vm.runInNewContext(source.slice(start,end)+';renderMarkets();',{
-    markets,market:markets[0],$:()=>grid,marketElements:new Map(),outcome(){throw Error('No result without close');},
-    price:String,renderSegmentPredictions(){},renderChances(){},window:{PredictSegmentCard:require('../../src/frontend/segment-card.js'),PredictModel:{coin:{}}}
+  const start=source.indexOf('function renderMarkets('),end=source.indexOf('  /** Estimate the selected interval',start);
+  vm.runInNewContext(source.slice(start,end)+';renderMarkets(true);',{
+    markets,market:markets[0],marketsStructureKey:'',$:()=>grid,marketElements:new Map(),outcome(){throw Error('No result without close');},
+    marketsStructureSignature:()=>'force',
+    price:String,renderSegmentPredictions(){},renderChances(){},window:{PredictSegmentCard:require('../../src/frontend/segment-card.js'),PredictModel:{coin:{},MARKET_DURATIONS:[60,15,30,5]}}
   });
   assert.equal((grid.innerHTML.match(/data-detail-strike class="segment-benchmark-price">—/g)||[]).length,2);
   assert.equal((grid.innerHTML.match(/data-detail-price class="segment-current-price">—/g)||[]).length,2);
@@ -217,11 +242,14 @@ test('segment refresh preserves stable DOM values and clears stale live movement
   const nodes=()=>Object.fromEntries(['price','up','down','action','direction','change','arrow','reference','coin','coinName','strike','countdown','chances','summary','movement','now'].map(key=>[key,node()]));
   const open={id:'open',status:'open',strike:100},settled={id:'settled',status:'settled',strike:100,close:99};
   const live=nodes(),closed=nodes(),marketElements=new Map([['open',live],['settled',closed]]);
+  const shared=require('../../src/frontend/market-model.js');
   const model={coin:{feed:'coinbase',symbol:'BTC',name:'Bitcoin'},feedMode:'live',feedConnection:'connected',priceUpdatedAt:100000,spot:101,now:100000,
+    DEFAULT_MAX_PRICE_AGE_MS:15000,MAX_FUTURE_QUOTE_SKEW_MS:5000,BETTING_CUTOFF_MS:5000,formatCountdown:shared.formatCountdown,
     dataStatus:()=>({ready:true}),estimateChances:m=>m.status==='settled'?{up:0,down:100}:{up:60,down:40}};
   const start=source.indexOf('function renderChances()'),end=source.indexOf('  /** Render segment predictions',start);
   const context={window:{PredictSegmentCard:require('../../src/frontend/segment-card.js'),PredictModel:model},markets:[open,settled,{id:'queued'}],marketElements,Date:{now:()=>100000},
     renderStatusLine(){},renderExecutionState(){},renderReviewChance(){},price:String,
+    settlementBenchmarks:m=>m.status==='settled'&&Number.isFinite(m.close)?{strike:m.strike,close:m.close}:null,
     setText(element,value){if(element.textContent!==value)element.textContent=value;}};
   vm.createContext(context);vm.runInContext(source.slice(start,end),context);
   const render=()=>vm.runInContext('renderChances()',context);
@@ -295,13 +323,14 @@ test('NO CREDITS banner follows the signed-in balance and hides on read-only int
 test('prediction interval clock follows every supported play duration',()=>{
  const start=source.indexOf('  function renderIntervalClock()');
  const end=source.indexOf('  /** Render interval details',start);
- const clock={dataset:{},setAttribute(key,value){this[key]=value;}},number={};
- const context={market:{minutes:15},$:id=>id==='ticket-interval-clock'?clock:number};
+ const shared=require('../../src/frontend/market-model.js');
+ const clock={dataset:{},querySelector:()=>({textContent:''}),setAttribute(key,value){this[key]=value;}},number={};
+ const context={market:{minutes:15},window:{PredictModel:shared},$:id=>id==='ticket-interval-clock'?clock:number};
  vm.runInNewContext(source.slice(start,end)+';this.renderIntervalClock=renderIntervalClock;',context);
- for(const minutes of [5,15,30,60]){
+ for(const minutes of [5,15,30,60,240,720,1440]){
   context.market.minutes=minutes;context.renderIntervalClock();
   assert.equal(clock.dataset.duration,String(minutes));
-  assert.equal(clock['aria-label'],`${minutes}-minute interval`);
-  assert.equal(number.textContent,String(minutes));
+  assert.equal(clock['aria-label'],`${shared.durationPhrase(minutes)} interval`);
+  assert.equal(number.textContent,shared.durationValueLabel(minutes));
  }
 });

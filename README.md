@@ -46,9 +46,14 @@ candles. See the
   <img src="src/frontend/assets/coins/link.svg" width="32" height="32" alt="Chainlink (LINK)">
   <img src="src/frontend/assets/coins/avax.svg" width="32" height="32" alt="Avalanche (AVAX)">
   <img src="src/frontend/assets/coins/sui.svg" width="32" height="32" alt="Sui (SUI)">
+  <img src="src/frontend/assets/coins/bnb.svg" width="32" height="32" alt="BNB">
+  <img src="src/frontend/assets/coins/uni.svg" width="32" height="32" alt="Uniswap (UNI)">
+  <img src="src/frontend/assets/coins/pepe.svg" width="32" height="32" alt="Pepe (PEPE)">
+  <img src="src/frontend/assets/coins/trump.svg" width="32" height="32" alt="OFFICIAL TRUMP">
+  <img src="src/frontend/assets/coins/wlfi.svg" width="32" height="32" alt="World Liberty Financial (WLFI)">
 </p>
 
-BTC · ETH · SOL · XRP · DOGE · ADA · LTC · LINK · AVAX · SUI. This is a curated Coinbase-supported selection, not a continuously re-ranked global top ten. The database catalog controls availability; all coins share the same account balance.
+BTC · ETH · SOL · XRP · BNB · DOGE · ADA · LTC · LINK · AVAX · SUI · UNI · PEPE · TRUMP · WLFI. This is a curated Coinbase-supported selection with high-volume and meme/political names included; not a continuously re-ranked global ranking. The database catalog controls availability; all coins share the same account balance.
 
 ### Prediction rules
 
@@ -340,14 +345,14 @@ Tests cover manual Interval/Hour selection, candle-aligned summary arrows, hourl
 
 New installations use `data/p60.sqlite3`; `PREDICT60_DB` or `P60_DB` selects another path. Existing `data/btc60.sqlite3` databases remain in use when the new default does not exist. Legacy `BTC60_*` environment variables remain fallbacks after `PREDICT60_*` and `P60_*`. Session cookies and browser theme storage now use the `p60_` prefix; users must sign in again and reselect their theme after upgrading. Startup creates missing tables and applies catalog migrations. Players receive 1,000 contest credits per hour, resetting independently at each GMT hour boundary. Browser-only positions are not imported. Database files and backups are excluded from Git.
 
-The database `coins` table is authoritative. The crypto seed has eleven records: BTC, ETH, SOL, XRP, DOGE, ADA, LTC, LINK, AVAX and SUI enabled; TRUMP remains disabled. Existing databases can have administrator edits. Triggers allow at most ten enabled instruments per category. Disabling a coin blocks new orders while preserving history and settlement. Keep referenced symbols and product mappings stable.
+The database `coins` table is authoritative. The crypto seed has fifteen enabled records: BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LTC, LINK, AVAX, SUI, UNI, PEPE, TRUMP and WLFI. Existing databases can have administrator edits. Triggers allow at most fifteen enabled instruments per category. Disabling a coin blocks new orders while preserving history and settlement. Keep referenced symbols and product mappings stable.
 
-`src/seeds/coins.seed.json` seeds new databases; editing it does not overwrite existing catalog rows. One-time migration 6 expands the default selection to ten with LINK, AVAX and SUI. It preserves saved bets/provider mappings and respects capacity when custom coins are enabled; later administrator edits remain intact on restart. Earlier migrations retain their historical catalog behavior. Refresh the terminal after database catalog edits.
+`src/seeds/coins.seed.json` seeds new databases; editing it does not overwrite existing catalog rows. One-time migration 6 expands LINK, AVAX and SUI; migration 7 raises the per-category cap to fifteen and enables BNB, UNI, PEPE, TRUMP and WLFI. It preserves saved bets/provider mappings and respects capacity when custom coins are enabled; later administrator edits remain intact on restart. Earlier migrations retain their historical catalog behavior. Refresh the terminal after database catalog edits.
 
 ```sql
 BEGIN;
 UPDATE coins SET enabled=0 WHERE symbol='DOGE';
-UPDATE coins SET enabled=1 WHERE symbol='TRUMP';
+-- Enabling another crypto requires free capacity within the 15-instrument cap.
 COMMIT;
 ```
 

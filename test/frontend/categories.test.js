@@ -10,7 +10,7 @@ async function selection(feedState='setup_required',tick={price:72.25,time:Date.
  const category={id:'oil',name:'Oil',description:'Five crudes',provider:'Twelve Data',quoteCadence:'Minute updates',unit:'USD/barrel',feedState,instrumentCount:2,instruments:[{symbol:'WTI',name:'West Texas Intermediate',liveSupported:true},{symbol:'DUBAI',name:'Dubai',liveSupported:false}]};
  Object.assign(category,override);
  const fetch=async url=>{calls.push(url);return {ok:true,json:async()=>url==='/api/categories'?{categories:[category]}:tick};};
- await vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../../src/frontend/categories.js'),'utf8'),{window:{Predict60Account:{loaded:Promise.resolve(),user:{}}},document:{hidden:false,getElementById:element,createElement:node,addEventListener(){}},fetch,AbortSignal,Intl,Date,Map,Promise,Number,Error,encodeURIComponent,setInterval(){},location:{reload(){}}});
+ await vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../../src/frontend/categories.js'),'utf8'),{window:{Predict60Account:{loaded:Promise.resolve(),user:{}}},document:{hidden:false,getElementById:element,createElement:node,addEventListener(){}},fetch,AbortSignal,Intl,Date,Map,Promise,Number,Error,encodeURIComponent,URLSearchParams,setInterval(){},location:{search:'',reload(){}}});
  await new Promise(resolve=>setImmediate(resolve));
  return {nodes,calls,card:element('category-options').children[0]};
 }

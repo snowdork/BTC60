@@ -10,32 +10,62 @@
 <script defer src="welcome.js"></script><script defer src="account.js"></script><script defer src="sponsor.js"></script>
 </head>
 <body class="welcome-page title-screen" data-redirect-authenticated>
+<div class="welcome-sky-coins" aria-hidden="true">
+<span class="sky-coin" data-sky="1" data-tone="up"><img src="assets/coins/btc.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 12 6 8 11 10 16 4 21 7 26 3 31 6"/><circle class="dot-up" cx="16" cy="4" r="1.6"/><circle class="dot-down" cx="26" cy="3" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="2" data-tone="down"><img src="assets/coins/eth.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 4 7 7 12 5 18 11 23 8 28 13 31 10"/><circle class="dot-down" cx="18" cy="11" r="1.6"/><circle class="dot-up" cx="7" cy="7" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="3" data-tone="up"><img src="assets/coins/sol.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 11 8 9 13 12 19 5 24 8 31 3"/><circle class="dot-up" cx="19" cy="5" r="1.6"/><circle class="dot-down" cx="13" cy="12" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="4" data-tone="down"><img src="assets/coins/xrp.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 5 6 8 12 6 17 12 22 9 27 14 31 11"/><circle class="dot-down" cx="27" cy="14" r="1.6"/><circle class="dot-up" cx="12" cy="6" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="5" data-tone="up"><img src="assets/coins/bnb.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 13 7 10 12 12 18 6 23 9 31 4"/><circle class="dot-up" cx="31" cy="4" r="1.6"/><circle class="dot-down" cx="12" cy="12" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="6" data-tone="down"><img src="assets/coins/doge.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 3 8 6 13 4 19 10 25 7 31 12"/><circle class="dot-down" cx="19" cy="10" r="1.6"/><circle class="dot-up" cx="13" cy="4" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="7" data-tone="up"><img src="assets/coins/ada.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 12 6 9 11 11 17 5 22 8 31 2"/><circle class="dot-up" cx="17" cy="5" r="1.6"/><circle class="dot-down" cx="11" cy="11" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="8" data-tone="down"><img src="assets/coins/ltc.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 4 7 5 12 8 18 6 24 12 31 9"/><circle class="dot-down" cx="24" cy="12" r="1.6"/><circle class="dot-up" cx="18" cy="6" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="9" data-tone="up"><img src="assets/coins/link.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 11 8 8 14 10 20 4 26 7 31 3"/><circle class="dot-up" cx="20" cy="4" r="1.6"/><circle class="dot-down" cx="14" cy="10" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="10" data-tone="down"><img src="assets/coins/avax.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 5 6 7 12 5 18 11 23 8 31 13"/><circle class="dot-down" cx="18" cy="11" r="1.6"/><circle class="dot-up" cx="12" cy="5" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="11" data-tone="up"><img src="assets/coins/sui.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 12 7 9 13 11 19 5 25 8 31 4"/><circle class="dot-up" cx="19" cy="5" r="1.6"/><circle class="dot-down" cx="13" cy="11" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="12" data-tone="down"><img src="assets/coins/uni.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 3 8 5 13 8 19 6 25 12 31 9"/><circle class="dot-down" cx="25" cy="12" r="1.6"/><circle class="dot-up" cx="19" cy="6" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="13" data-tone="up"><img src="assets/coins/pepe.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 11 6 8 12 10 18 4 24 7 31 2"/><circle class="dot-up" cx="18" cy="4" r="1.6"/><circle class="dot-down" cx="12" cy="10" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="14" data-tone="down"><img src="assets/coins/trump.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 4 7 6 13 5 19 11 25 8 31 13"/><circle class="dot-down" cx="19" cy="11" r="1.6"/><circle class="dot-up" cx="13" cy="5" r="1.6"/></svg></span>
+<span class="sky-coin" data-sky="15" data-tone="up"><img src="assets/coins/wlfi.svg" alt="" width="20" height="20"><svg class="sky-spark" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 12 8 9 14 11 20 5 26 8 31 3"/><circle class="dot-up" cx="20" cy="5" r="1.6"/><circle class="dot-down" cx="14" cy="11" r="1.6"/></svg></span>
+</div>
 <a class="skip-link" href="#welcome-main">Skip to content</a>
 <header class="welcome-nav">
 <a class="brand" href="welcome.html" aria-label="Predict60 home"><img class="p60-mark" src="assets/brand/p60-mark.svg" width="66" height="36" alt=""><span class="welcome-brand-name">Predict60</span></a>
-<nav aria-label="Main navigation"><a class="winners-link" href="contests.html">Contests &amp; winners</a><button class="theme-toggle" data-theme-toggle type="button" aria-label="Switch to light mode">☼</button><a class="welcome-nav-login" data-login href="login.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M3 12h12m-4-4 4 4-4 4"/></svg><span>Log in</span></a><a class="welcome-nav-join" data-login href="signup.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z"/></svg><span>Join</span></a></nav>
+<nav aria-label="Main navigation"><a class="winners-link" href="contests.html">Contests &amp; winners</a><a class="den-link" href="prediction-den.html">Prediction-Den</a><button class="theme-toggle" data-theme-toggle type="button" aria-label="Switch to light mode">☼</button><a class="welcome-nav-login" data-login href="login.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M3 12h12m-4-4 4 4-4 4"/></svg><span>Log in</span></a><a class="welcome-nav-join" data-login href="signup.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z"/></svg><span>Join</span></a></nav>
 </header>
 <main id="welcome-main" class="welcome-main">
 <section class="welcome-hero" aria-labelledby="welcome-title">
-<div class="welcome-copy"><p class="welcome-eyebrow"><span aria-hidden="true"></span> BITCOIN · OIL · WEATHER</p>
+<div class="welcome-copy">
+<p class="welcome-brand-lockup"><img class="p60-mark welcome-hero-mark" src="assets/brand/p60-mark.svg" width="96" height="52" alt="Predict60 trademark"><span class="welcome-hero-word">Predict60</span></p>
+<p class="welcome-eyebrow welcome-triad" id="welcome-title-eyebrow"><span data-tone="bitcoin"></span><span data-tone="oil"></span><span data-tone="weather"></span> Bitcoin · Oil · Weather</p>
 <h1 id="welcome-title">Your call.<br>The <em>next hour.</em></h1>
-<p class="welcome-intro">Read Bitcoin now; Oil and Weather are coming soon. Call up or down in 5, 15, 30, or 60 minutes. Sign up and you start with C$ 10,000 for the GMT day. Stay logged on and active to earn another C$ 10,000 every hour—keep playing, keep getting free credits. At 00:00 GMT, another C$ 10,000 lands if you were active in the last 24 hours. Stake any amount within your balance.</p>
-<div class="welcome-actions"><button class="welcome-demo-button" id="welcome-demo-open" type="button" aria-haspopup="dialog" aria-controls="welcome-demo"><span aria-hidden="true">▶</span> Demo</button></div>
-<p class="welcome-fine">Free to play. Create an account to join. All predictions use game coins.</p>
+<p class="welcome-intro">Bitcoin is live. Oil and Weather are on deck. Call up or down across the hour.</p>
+<div class="welcome-actions">
+<button class="welcome-demo-button" id="welcome-demo-open" type="button" aria-haspopup="dialog" aria-controls="welcome-demo"><span aria-hidden="true">▶</span> Demo</button>
+<a class="welcome-join-button" data-login href="signup.html">Join free</a>
 </div>
-<div class="welcome-stage">
+<p class="welcome-fine">Game credits only · Free to play</p>
+</div>
+<div class="welcome-stage" aria-hidden="false">
+<div class="metal-atmosphere" aria-hidden="true">
+<span class="metal-orbit" data-tone="bitcoin"></span>
+<span class="metal-orbit" data-tone="oil"></span>
+<span class="metal-orbit" data-tone="weather"></span>
+</div>
 <div class="metal-ring" aria-hidden="true"></div>
-<ol class="metal-durations" aria-label="Play lengths inside one hour">
-<li data-mins="60"><b>60</b><small>min</small></li>
-<li data-mins="30"><b>30</b><small>min</small></li>
-<li data-mins="15"><b>15</b><small>min</small></li>
-<li data-mins="5"><b>5</b><small>min</small></li>
+<ol class="metal-durations" aria-label="Play lengths">
+<li data-mins="60" data-tone="bitcoin"><b>60</b><small>m</small><svg class="interval-spark" viewBox="0 0 36 14" aria-hidden="true"><path d="M1 10 7 7 13 9 19 4 25 6 35 2"/><circle class="dot-up" cx="19" cy="4" r="1.5"/><circle class="dot-down" cx="13" cy="9" r="1.5"/></svg></li>
+<li data-mins="30" data-tone="weather"><b>30</b><small>m</small><svg class="interval-spark" viewBox="0 0 36 14" aria-hidden="true"><path d="M1 3 8 5 14 4 20 9 26 6 35 11"/><circle class="dot-down" cx="20" cy="9" r="1.5"/><circle class="dot-up" cx="14" cy="4" r="1.5"/></svg></li>
+<li data-mins="15" data-tone="oil"><b>15</b><small>m</small><svg class="interval-spark" viewBox="0 0 36 14" aria-hidden="true"><path d="M1 11 8 8 14 10 21 4 28 7 35 3"/><circle class="dot-up" cx="21" cy="4" r="1.5"/><circle class="dot-down" cx="14" cy="10" r="1.5"/></svg></li>
+<li data-mins="5" data-tone="bitcoin"><b>5</b><small>m</small><svg class="interval-spark" viewBox="0 0 36 14" aria-hidden="true"><path d="M1 4 7 6 13 5 20 10 27 7 35 12"/><circle class="dot-down" cx="20" cy="10" r="1.5"/><circle class="dot-up" cx="13" cy="5" r="1.5"/></svg></li>
+<li data-mins="240" data-tone="oil" data-long="true"><b>4</b><small>h</small><svg class="interval-spark" viewBox="0 0 36 14" aria-hidden="true"><path d="M1 10 8 7 15 9 22 4 29 6 35 2"/><circle class="dot-up" cx="22" cy="4" r="1.5"/><circle class="dot-down" cx="15" cy="9" r="1.5"/></svg></li>
+<li data-mins="720" data-tone="weather" data-long="true"><b>12</b><small>h</small><svg class="interval-spark" viewBox="0 0 36 14" aria-hidden="true"><path d="M1 4 7 6 14 5 21 10 28 7 35 11"/><circle class="dot-down" cx="21" cy="10" r="1.5"/><circle class="dot-up" cx="14" cy="5" r="1.5"/></svg></li>
+<li data-mins="1440" data-tone="bitcoin" data-long="true"><b>24</b><small>h</small><svg class="interval-spark" viewBox="0 0 36 14" aria-hidden="true"><path d="M1 11 7 8 14 10 21 4 28 7 35 3"/><circle class="dot-up" cx="21" cy="4" r="1.5"/><circle class="dot-down" cx="14" cy="10" r="1.5"/></svg></li>
 </ol>
-<p class="metal-stage-caption">Gold · Bitcoin · Copper · Oil · Steel · Weather</p>
+<p class="metal-stage-caption">5m–60m · 4h · 12h · 24h · Bitcoin live</p>
 </div>
 </section>
 <section class="welcome-stats" aria-label="Contest essentials"><div><strong>C$ 10,000<span> daily</span></strong><p>Signup day, then after you were active in the last 24 hours</p></div><div><strong>C$ 10,000<span> every hour</span></strong><p>Stay logged on and active — keep playing, keep getting free credits</p></div><div><strong>No stake cap</strong><p>Use any amount within your balance</p></div></section>
-<section class="welcome-how" aria-labelledby="how-title"><div class="section-intro"><p class="welcome-eyebrow">A LITTLE INSTINCT. A CLEAR CALL.</p><h2 id="how-title">Get in the game.</h2><p>No deposits. No purchased credits.<br>Just your read on the next move.</p></div><ol class="welcome-steps"><li><span>01</span><div><h3>Pick your moment.</h3><p>Choose a coin and a 5, 15, 30, or 60-minute play above the graph. Switch Interval or Hour from the top HUD. Stake any amount within your available balance.</p></div></li><li><span>02</span><div><h3>Up or down?</h3><p>Check your player name, C$ balance and live UTC clock in the top HUD. Signup day starts with C$ 10,000. Stay active for C$ 10,000 every GMT hour, and another C$ 10,000 at 00:00 GMT after a day of play. Settled winnings can be reused the same day.</p></div></li><li><span>03</span><div><h3>Make your way up.</h3><p>Follow hourly and daily winners. At GMT 00:00 unused credits expire and the next daily grant lands if you were active. Stay in the game each hour for another C$ 10,000.</p></div></li></ol></section>
+<section class="welcome-how" aria-labelledby="how-title"><div class="section-intro"><p class="welcome-eyebrow">A LITTLE INSTINCT. A CLEAR CALL.</p><h2 id="how-title">Get in the game.</h2><p>No deposits. No purchased credits.<br>Just your read on the next move.</p></div><ol class="welcome-steps"><li><span>01</span><div><h3>Pick your moment.</h3><p>Choose a coin and a 5m–60m or 4h–24h play above the graph. Long plays stay on Interval. Stake any amount within your available balance.</p></div></li><li><span>02</span><div><h3>Up or down?</h3><p>Check your player name, C$ balance and live UTC clock in the top HUD. Signup day starts with C$ 10,000. Stay active for C$ 10,000 every GMT hour, and another C$ 10,000 at 00:00 GMT after a day of play. Settled winnings can be reused the same day.</p></div></li><li><span>03</span><div><h3>Make your way up.</h3><p>Follow hourly and daily winners. At GMT 00:00 unused credits expire and the next daily grant lands if you were active. Stay in the game each hour for another C$ 10,000.</p></div></li></ol></section>
 <section class="welcome-prizes" aria-labelledby="prizes-title"><div><p class="welcome-eyebrow">SOMETHING TO PLAY FOR</p><h2 id="prizes-title">The leaderboard is calling.</h2><p>We track hourly and daily winners. Gift cards are available in contests with an announced prize pool; other contests are for recognition only. Check the contest details before you play.</p></div><a href="contests.html">Explore contests <span aria-hidden="true">↗</span></a></section>
 <p id="account-status" role="status"></p>
 </main>
@@ -47,4 +77,5 @@
 <figure id="demo-hour" class="welcome-demo-media" data-demo-panel="hour" hidden><img src="assets/previews/prediction-playfield.png" alt="Hour view with a Bitcoin price chart and aligned 60, 15, 30, and 5-minute prediction segments" width="1440" height="1720" loading="lazy" decoding="async"><figcaption>Hour · See the full hour with all four interval rows aligned.</figcaption></figure>
 <p class="welcome-demo-caption">Playfield snapshots · Sample prices, predictions and game-coin balances.</p>
 </dialog>
-</body></html>
+</body>
+</html>

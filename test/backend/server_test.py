@@ -444,8 +444,73 @@ class AccountsTest(unittest.TestCase):
             self.assertEqual(self.request('POST', '/api/predictions', order, cookie, account['csrf'])[0], 400)
         quotes = self.request('GET', '/api/coins', cookie=cookie)[1]['marketConfig']['quotes']
         self.assertFalse(any(key.startswith('1-') for key in quotes))
-        self.assertEqual(len(quotes), 19)
+        # Hourly playfield (19) plus Interval-only long plays: 6×4h + 2×12h + 1×24h.
+        self.assertEqual(len(quotes), 28)
         self.assertEqual(self.request('GET', '/api/account', cookie=cookie)[1]['predictions'], [])
+
+    def test_supported_prediction_durations_accept_current_slots(self):
+        """Users can predict 24h, 12h, 4h, 60m, 30m, 15m, and 5m windows."""
+        _, _, cookie = self.request('POST', '/api/signup', {
+            'name': 'All durations', 'email': 'durations@example.com', 'password': 'pass-durations',
+            'confirmPassword': 'pass-durations', 'signupCode': '777'})
+        account = self.request('GET', '/api/account', cookie=cookie)[1]
+        csrf = account['csrf']
+        quotes = self.request('GET', '/api/coins', cookie=cookie)[1]['marketConfig']['quotes']
+        cases = (
+            (5, 300, 'hour'),
+            (15, 900, 'hour'),
+            (30, 1800, 'hour'),
+            (60, 3600, 'hour'),
+            (240, 14400, 'day'),
+            (720, 43200, 'day'),
+            (1440, 86400, 'day'),
+        )
+        for minutes, span, period in cases:
+            with self.subTest(minutes=minutes):
+                slots = 1440 // minutes if period == 'day' else 60 // minutes
+                for index in range(slots):
+                    self.assertIn(f'{minutes}-{index}', quotes)
+                self.assertNotIn(f'{minutes}-{slots}', quotes)
+
+                # Stay near wall-clock so the signup session cookie remains valid under time patches.
+                wall = int(server.time.time())
+                if period == 'day':
+                    day = wall // 86400 * 86400
+                    index = min((wall - day) // span, slots - 1)
+                    start = day + index * span
+                else:
+                    hour = wall // 3600 * 3600
+                    index = min((wall - hour) // span, slots - 1)
+                    start = hour + index * span
+                now = start + min(60, max(1, span // 4))
+                if now >= start + span - 5:
+                    now = start + 1
+                market_id = f'{minutes}-{index}'
+                order = {
+                    'coin': 'BTC', 'marketId': market_id, 'side': 'up', 'budget': 1,
+                    'requestId': f'duration-{minutes:04}-slot-{index:02}',
+                    'startsAt': start * 1000,
+                }
+                with patch('server.time.time', return_value=now), patch('server.candle_close', return_value=100), \
+                     patch('server.fresh_spot', return_value=101), patch('server.market_up', return_value=50):
+                    status, saved, _ = self.request('POST', '/api/predictions', order, cookie, csrf)
+                    self.assertEqual(status, 201, saved)
+                    prediction = next(p for p in saved['predictions'] if p['market_id'] == market_id)
+                    self.assertEqual(prediction['starts_at'], start)
+                    self.assertEqual(prediction['ends_at'], start + span)
+                    self.assertEqual(prediction['mode'], 'contest')
+
+                locked = dict(order, requestId=f'duration-{minutes:04}-locked-{index:02}')
+                with patch('server.time.time', return_value=start + span - 3), patch('server.candle_close', return_value=100), \
+                     patch('server.fresh_spot', return_value=101), patch('server.market_up', return_value=50):
+                    status, error, _ = self.request('POST', '/api/predictions', locked, cookie, csrf)
+                    self.assertEqual(status, 400)
+                    self.assertIn('Betting closed', error['error'])
+
+        predictions = self.request('GET', '/api/account', cookie=cookie)[1]['predictions']
+        self.assertEqual(len(predictions), len(cases))
+        self.assertEqual({p['market_id'].split('-')[0] for p in predictions},
+                         {str(minutes) for minutes, _, _ in cases})
 
     def test_legacy_one_minute_predictions_still_settle_and_remain_in_history(self):
         _, _, cookie = self.request('POST', '/api/signup', {
@@ -558,7 +623,7 @@ class AccountsTest(unittest.TestCase):
             return server.simulated_prices.candles('WTI',72,start,end)
         def quote(product):
             return {'price':server.simulated_prices.price('WTI',72,now),'time':now*1000,'source':'Twelve Data'}
-        with patch('server.time.time', return_value=now), patch('server.live_oil.quote',side_effect=quote), patch('server.live_oil.candles',side_effect=history), patch('server.urllib.request.urlopen', side_effect=AssertionError('Oil must not use Coinbase')):
+        with patch('server.time.time', return_value=now), patch('pricing.live_oil.quote',side_effect=quote), patch('pricing.live_oil.candles',side_effect=history), patch('pricing.urllib.request.urlopen', side_effect=AssertionError('Oil must not use Coinbase')):
             spot = self.request('GET', '/api/spot?coin=WTI')[1]
             self.assertEqual(spot['price'], server.fresh_spot('WTI'))
             self.assertEqual(spot['source'], 'Twelve Data')
@@ -579,7 +644,7 @@ class AccountsTest(unittest.TestCase):
             self.assertEqual(account['predictions'], [])
 
     def test_live_oil_missing_key_and_unavailable_grades_do_not_return_fake_prices(self):
-        with patch.dict(server.os.environ,{},clear=True),patch('server.urllib.request.urlopen') as network:
+        with patch.dict(server.os.environ,{},clear=True),patch('pricing.urllib.request.urlopen') as network:
             status,data,_=self.request('GET','/api/spot?coin=WTI')
             self.assertEqual(status,503)
             self.assertIn('API key',data['error'])
@@ -591,9 +656,11 @@ class AccountsTest(unittest.TestCase):
 
     def test_database_coin_catalog(self):
         with server.connect() as conn:
-            self.assertEqual(conn.execute('SELECT count(*) FROM coins WHERE enabled=1 AND category="crypto"').fetchone()[0], 10)
+            self.assertEqual(conn.execute('SELECT count(*) FROM coins WHERE enabled=1 AND category="crypto"').fetchone()[0], 15)
+            self.assertEqual(conn.execute("SELECT enabled FROM coins WHERE symbol='TRUMP'").fetchone()[0], 1)
+            self.assertEqual(conn.execute("SELECT enabled FROM coins WHERE symbol='WLFI'").fetchone()[0], 1)
             with self.assertRaises(sqlite3.IntegrityError):
-                conn.execute("UPDATE coins SET enabled=1 WHERE symbol='TRUMP'")
+                conn.execute("INSERT INTO coins(symbol,name,product,precision,demo_base,icon,enabled,sort_order,category) VALUES('EXTRA','Extra','EXTRA-USD',4,1.5,'',1,99,'crypto')")
             conn.execute("UPDATE coins SET enabled=0 WHERE symbol='AVAX'")
             conn.execute("INSERT INTO coins(symbol,name,product,precision,demo_base,icon,enabled,sort_order) VALUES('TEST','Test coin','CUSTOM-USD',4,1.5,'',1,99)")
         status, catalog, _ = self.request('GET', '/api/coins')
@@ -617,7 +684,7 @@ class AccountsTest(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self, *args): pass
             def read(self): return b'[[60,0,0,0,1.5]]'
-        with patch('server.urllib.request.urlopen', return_value=Candles()) as request:
+        with patch('pricing.urllib.request.urlopen', return_value=Candles()) as request:
             self.assertEqual(server.candle_close('TEST', 120), 1.5)
             self.assertIn('/products/CUSTOM-USD/candles?', request.call_args.args[0].full_url)
 
@@ -626,8 +693,8 @@ class AccountsTest(unittest.TestCase):
         source = {'feed': 'coinbase', 'product': 'BTC-USD'}
         failures = (BytesIO(b'[]'), server.urllib.error.URLError('connection lost'))
         for failure in failures:
-            with self.subTest(failure=failure), patch('server.time.sleep') as sleep, patch(
-                    'server.urllib.request.urlopen',
+            with self.subTest(failure=failure), patch('pricing.time.sleep') as sleep, patch(
+                    'pricing.urllib.request.urlopen',
                     side_effect=[failure, BytesIO(b'[[60,0,0,0,101]]')]) as network:
                 self.assertEqual(server.candle_close('BTC', 120, source), 101)
                 self.assertEqual(network.call_count, 2)
@@ -636,7 +703,7 @@ class AccountsTest(unittest.TestCase):
     def test_benchmark_reuses_exact_cached_product_minute(self):
         cached = {('BTC-USD', 3660): [[3540, 0, 0, 0, 100], [2640, 0, 0, 0, 99]],
                   ('ETH-USD', 3660): [[3540, 0, 0, 0, 200]]}
-        with patch.dict(server.HISTORY_CACHE, cached, clear=True), patch('server.urllib.request.urlopen') as network:
+        with patch.dict(server.HISTORY_CACHE, cached, clear=True), patch('pricing.urllib.request.urlopen') as network:
             self.assertEqual(server.candle_close('BTC', 3600, {'feed': 'coinbase', 'product': 'BTC-USD'}), 100)
             self.assertEqual(server.candle_close('BTC', 2700, {'feed': 'coinbase', 'product': 'BTC-USD'}), 99)
             network.assert_not_called()
@@ -645,16 +712,16 @@ class AccountsTest(unittest.TestCase):
         from io import BytesIO
         cached = {('BTC-USD', 3660): [[3540, 0, 0, 0, 999]]}
         source = {'feed': 'coinbase', 'product': 'BTC-USD'}
-        with patch.dict(server.HISTORY_CACHE, cached, clear=True), patch('server.time.sleep'), patch(
-                'server.urllib.request.urlopen', return_value=BytesIO(b'[[3540,0,0,0,101]]')) as network:
+        with patch.dict(server.HISTORY_CACHE, cached, clear=True), patch('pricing.time.sleep'), patch(
+                'pricing.urllib.request.urlopen', return_value=BytesIO(b'[[3540,0,0,0,101]]')) as network:
             self.assertEqual(server.candle_close('BTC', 3600, source), 999)
             self.assertEqual(server.settlement_close('BTC', 3600, source), 101)
             network.assert_called()
 
     def test_benchmark_retry_changes_window_preserving_target(self):
         from io import BytesIO
-        with patch.dict(server.HISTORY_CACHE, {}, clear=True), patch('server.time.sleep'), patch(
-                'server.urllib.request.urlopen', side_effect=[BytesIO(b'[]'), BytesIO(b'[[840,0,0,0,101]]')]) as network:
+        with patch.dict(server.HISTORY_CACHE, {}, clear=True), patch('pricing.time.sleep'), patch(
+                'pricing.urllib.request.urlopen', side_effect=[BytesIO(b'[]'), BytesIO(b'[[840,0,0,0,101]]')]) as network:
             self.assertEqual(server.candle_close('BTC', 900, {'feed': 'coinbase', 'product': 'BTC-USD'}), 101)
             queries = [server.urllib.parse.parse_qs(server.urllib.parse.urlsplit(call.args[0].full_url).query)
                        for call in network.call_args_list]
@@ -665,8 +732,8 @@ class AccountsTest(unittest.TestCase):
         from io import BytesIO
         bad_responses = [b'{', b'{"message":"unavailable"}', b'[null, [], [60], [60,0,0,0,"bad"], [60,0,0,0,true]]']
         for payload in bad_responses:
-            with self.subTest(payload=payload), patch.dict(server.HISTORY_CACHE, {}, clear=True), patch('server.time.sleep'), patch(
-                    'server.urllib.request.urlopen', side_effect=[BytesIO(payload), BytesIO(b'[[60,0,0,0,101]]')]) as network:
+            with self.subTest(payload=payload), patch.dict(server.HISTORY_CACHE, {}, clear=True), patch('pricing.time.sleep'), patch(
+                    'pricing.urllib.request.urlopen', side_effect=[BytesIO(payload), BytesIO(b'[[60,0,0,0,101]]')]) as network:
                 self.assertEqual(server.candle_close('BTC', 120, {'feed': 'coinbase', 'product': 'BTC-USD'}), 101)
                 self.assertEqual(network.call_count, 2)
 
@@ -674,8 +741,8 @@ class AccountsTest(unittest.TestCase):
         from io import BytesIO
         body = BytesIO(b'Not found')
         error = server.urllib.error.HTTPError('https://example.invalid', 404, 'Not found', {}, body)
-        with patch.dict(server.HISTORY_CACHE, {}, clear=True), patch('server.time.sleep') as sleep, patch(
-                'server.urllib.request.urlopen', side_effect=error) as network:
+        with patch.dict(server.HISTORY_CACHE, {}, clear=True), patch('pricing.time.sleep') as sleep, patch(
+                'pricing.urllib.request.urlopen', side_effect=error) as network:
             with self.assertRaises(server.urllib.error.HTTPError):
                 server.candle_close('BTC', 120, {'feed': 'coinbase', 'product': 'BTC-USD'})
             self.assertEqual(network.call_count, 1)
@@ -687,15 +754,15 @@ class AccountsTest(unittest.TestCase):
         bodies = [BytesIO(b'Try later') for _ in range(2)]
         errors = [server.urllib.error.HTTPError('https://example.invalid', code, 'Try later', {}, body)
                   for code, body in zip((429, 503), bodies)]
-        with patch.dict(server.HISTORY_CACHE, {}, clear=True), patch('server.time.sleep'), patch(
-                'server.urllib.request.urlopen', side_effect=[*errors, BytesIO(b'[[60,0,0,0,101]]')]) as network:
+        with patch.dict(server.HISTORY_CACHE, {}, clear=True), patch('pricing.time.sleep'), patch(
+                'pricing.urllib.request.urlopen', side_effect=[*errors, BytesIO(b'[[60,0,0,0,101]]')]) as network:
             self.assertEqual(server.candle_close('BTC', 120, {'feed': 'coinbase', 'product': 'BTC-USD'}), 101)
             self.assertEqual(network.call_count, 3)
         self.assertTrue(all(body.closed for body in bodies))
 
     def test_benchmark_retry_is_bounded_and_never_uses_another_minute(self):
         from io import BytesIO
-        with patch('server.time.sleep'), patch('server.urllib.request.urlopen',
+        with patch('pricing.time.sleep'), patch('pricing.urllib.request.urlopen',
                 side_effect=[BytesIO(b'[[0,0,0,0,101]]') for _ in range(3)]) as network:
             with self.assertRaisesRegex(ValueError, 'Benchmark history is unavailable'):
                 server.candle_close('BTC', 120, {'feed': 'coinbase', 'product': 'BTC-USD'})
@@ -749,10 +816,10 @@ class AccountsTest(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self,*args): pass
             def read(self): return self.body
-        with patch('server.urllib.request.urlopen',return_value=Ticker('101',now)):
+        with patch('pricing.urllib.request.urlopen',return_value=Ticker('101',now)):
             self.assertEqual(server.fresh_spot('BTC'),101)
         for price,timestamp in [('101',now-16),('101',now+10),('NaN',now),('0',now)]:
-            with patch('server.urllib.request.urlopen',return_value=Ticker(price,timestamp)):
+            with patch('pricing.urllib.request.urlopen',return_value=Ticker(price,timestamp)):
                 with self.assertRaises(ValueError):server.fresh_spot('BTC')
 
     def test_static_compression_revalidation_and_head(self):

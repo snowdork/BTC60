@@ -25,9 +25,15 @@
     document.body.style.setProperty('--category-background',category.background);
     const categoryLink=document.getElementById('category-switch');
     categoryLink.textContent='← Categories';
+    categoryLink.href=`categories.html?desk=${encodeURIComponent(category.id)}`;
     categoryLink.title=`Browse categories · ${category.name} selected`;
+    document.title=`${category.name} desk · Predict60`;
+    const deskCategory=document.getElementById('market-desk-category');
+    const deskUnit=document.getElementById('market-desk-unit');
+    if(deskCategory)deskCategory.textContent=`${category.name} desk`;
+    if(deskUnit)deskUnit.textContent=category.unit||'USD';
     picker.setAttribute('aria-label',`Choose ${category.name} instrument`);
-    document.querySelector('.market-workspace').setAttribute('aria-label',`${category.name} markets`);
+    document.querySelector('.market-workspace').setAttribute('aria-label',`${category.name} prediction markets`);
     window.Predict60MarketConfig=data.marketConfig;
     window.PredictCoins=window.PredictCoinCatalog.createCatalog(data.coins,category.id);
     if(!window.PredictCoins.available.length)throw Error('No instruments are currently available for predictions.');
@@ -63,7 +69,8 @@
         const states=hourlyPredictions.get(hour);
         states.set(prediction.coin,(states.get(prediction.coin)||0)|(prediction.side==='up'?1:2));
         const minutes=Number(prediction.market_id?.split('-')[0])||(prediction.ends_at-prediction.starts_at)/60;
-        if(![5,15,30,60].includes(minutes))continue;
+        const playDurations=window.PredictModel?.PLAY_DURATIONS||[5,15,30,60,240,720,1440];
+        if(!playDurations.includes(minutes))continue;
         if(!hourlyDurationPredictions.has(hour))hourlyDurationPredictions.set(hour,new Map());
         const durations=hourlyDurationPredictions.get(hour),key=`${prediction.coin}:${minutes}`;
         durations.set(key,(durations.get(key)||0)|(prediction.side==='up'?1:2));
@@ -90,7 +97,8 @@
         const minutes=Number(button.dataset.detailDuration),symbol=model?.coin?.symbol;
         const state=symbol?durations?.get(`${symbol}:${minutes}`)||0:0;
         const marker=state===3?'mixed':state===1?'up':state===2?'down':'none';
-        const context=`${minutes}-minute plays${symbol?' for '+symbol:''}`;
+        const phrase=model?.durationPhrase?.(minutes)||`${minutes}-minute`;
+        const context=`${phrase} plays${symbol?' for '+symbol:''}`;
         const direction=state===3?'Up and Down':state===1?'Up':state===2?'Down':'';
         const detail=direction?` · ${direction} prediction${state===3?'s':''} in this hour`:'';
         if(button.title===context+detail)continue;

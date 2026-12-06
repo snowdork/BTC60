@@ -9,7 +9,7 @@
   let coin=model.coin;
   const /** Report whether the selected instrument uses the deterministic simulation feed. */ simulated=()=>coin.feed==='simulated';
   const /** Choose server polling for simulated and oil-provider instruments. */ serverFeed=()=>simulated()||['twelvedata','oilpriceapi'].includes(coin.feed);
-  const /** Read the instrument quote freshness limit, falling back to fifteen seconds. */ maxAge=()=>coin.maxPriceAgeMs||15000;
+  const /** Read the instrument quote freshness limit, falling back to fifteen seconds. */ maxAge=()=>coin.maxPriceAgeMs||model.DEFAULT_MAX_PRICE_AGE_MS;
   const /** Name the active quote provider for the chart and observation banner. */ sourceLabel=()=>coin.feed==='oilpriceapi'?'OilPriceAPI spot assessments':coin.feed==='twelvedata'?'Twelve Data live oil':simulated()?'Simulated oil':'Coinbase';
   const /** Format a monetary display value using the module currency formatter. */ money=v=>window.PredictCoins.formatPrice(v,coin.symbol);
   const hourlyPercent=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:4});
@@ -18,7 +18,7 @@
   const /** Format an epoch-millisecond timestamp as a UTC clock including seconds. */ clock=t=>new Date(t).toISOString().slice(11,19);
   const localClock=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'});
   const localTimezone=localClock.resolvedOptions().timeZone;
-  const /** Format a nonnegative duration as minutes and seconds. */ remaining=ms=>`${Math.max(0,Math.floor(ms/60000))}m ${String(Math.max(0,Math.floor(ms/1000)%60)).padStart(2,'0')}s`;
+  const /** Format a nonnegative duration as minutes and seconds. */ remaining=ms=>model.formatRemaining(ms);
   let historical=false,historyFailed=false;
   let mode='live',paused=false,socket=null,retryTimer=null,fetchController=null,historyVersion=0,feedVersion=0;
   let hour=hourOf(Date.now()),points=[],candles=[],lastPriceAt=0,lastPrice=null,lastHistoryAt=0,lastSpotPollAt=-Infinity,backoff=1000;
@@ -40,6 +40,24 @@
   let demoEpoch=Date.now(),demoStart=new Date().setUTCHours(17,42,12,0),demoSecond=-1,lastDraw=0;
   let lastPlotAt=-Infinity;
   let previousBannerPrice,bannerTrend='',lastBannerUpdate=-Infinity;
+  let chartLayout={plotW:0,viewW:0,chartL:0,chartT:0,chartW:0,stackL:0,stackT:0,inset:''};
+  /** Invalidate cached plot geometry after scroll, resize, or hour changes. */ function invalidateChartLayout(){chartLayout.plotW=0;}
+  /** Reuse plot geometry until scroll/resize invalidates it (avoids per-second layout thrash). */ function measureChartLayout(force=false){
+    if(!force&&chartLayout.plotW>0)return chartLayout;
+    const timeline=$('hour-overview'),stack=$('timeline-stack'),chart=$('btc-chart');
+    if(!timeline||!stack||!chart)return null;
+    const plot=chart.parentElement||chart;
+    const plotRect=plot.getBoundingClientRect(),stackBounds=stack.getBoundingClientRect(),viewRect=timeline.getBoundingClientRect(),chartBounds=chart.getBoundingClientRect();
+    const plotW=plotRect.width||0,plotL=plotRect.left||0,viewW=viewRect.width||0;
+    const plotR=Number.isFinite(plotRect.right)?plotRect.right:plotL+plotW;
+    const viewR=Number.isFinite(viewRect.right)?viewRect.right:(viewRect.left||0)+viewW;
+    chartLayout={
+      plotW,viewW,stackL:stackBounds.left||0,stackT:stackBounds.top||0,
+      chartL:chartBounds.left||0,chartT:chartBounds.top||0,chartW:chartBounds.width||0,
+      inset:`${Math.max(0,plotR-viewR)+8}px`,
+    };
+    return chartLayout;
+  }
   /** Render banner price from the latest account, market, and interface state. */ function renderBannerPrice(){
     const state=historical?(Number.isFinite(lastPrice)?'ready':historyFailed?'unavailable':'loading'):model.spotStatus;
     const value=state==='ready'&&Number.isFinite(lastPrice)?lastPrice:null,banner=$('btc-spot');
@@ -66,7 +84,7 @@
   /** Update the feed badge label and visual tone. */ function status(text,tone='amber'){$('feed-status').dataset.live=String(['LIVE','SIMULATED','SIMULATED OIL','LIVE OIL'].includes(text));$('feed-status').textContent=text;$('feed-status').className=`badge ${tone}`;}
   /** Dispatch a chart state event for the prediction ticket and market renderer. */ function broadcast(name){window.dispatchEvent(new Event(name));}
   /** Check quote freshness independently of the WebSocket connection or chart history. */ function hasFreshQuote(){
-    return Number.isFinite(lastPrice)&&Number.isFinite(model.priceUpdatedAt)&&Date.now()-model.priceUpdatedAt<=maxAge()&&model.priceUpdatedAt<=Date.now()+5000;
+    return Number.isFinite(lastPrice)&&Number.isFinite(model.priceUpdatedAt)&&Date.now()-model.priceUpdatedAt<=maxAge()&&model.priceUpdatedAt<=Date.now()+model.MAX_FUTURE_QUOTE_SKEW_MS;
   }
   /** Explain unavailable quotes while retaining history and continuing automatic retries. */ function unavailableSpot(detail='Retrying automatically…'){
     if(hasFreshQuote())return;
@@ -98,13 +116,13 @@
       const strike=marketStatus==='queued'?null:opening?Number(opening[4]):null;
       const close=marketStatus==='settled'&&closing?Number(closing[4]):null;
       const changed=m.status!==marketStatus||m.strike!==strike||m.close!==close||m.start!==time(start);
-      Object.assign(m,{start:time(start),end:time(end),status:marketStatus,strike,close,startsAt:start,endsAt:end,remaining:remaining(end-now)+(marketStatus==='open'&&now>=end-5000?' - Locked':'')});
+      Object.assign(m,{start:time(start),end:time(end),status:marketStatus,strike,close,startsAt:start,endsAt:end,remaining:remaining(end-now)+(marketStatus==='open'&&now>=end-model.BETTING_CUTOFF_MS?' - Locked':'')});
       if(m.up===null)m.up=50;
       state.push(changed);
-      const label=document.querySelector(`[data-remaining="${m.id}"]`);if(label)label.textContent=m.remaining;
     });
+    // Structural changes rebuild the grid; otherwise one chances tick updates live odds once.
     if(force||state.some(Boolean))broadcast('btc-market-update');
-    broadcast('btc-chances-update');
+    else broadcast('btc-chances-update');
   }
   /** Append or replace a quote sample while retaining the displayed hour history. */ function appendPoint(t,price) {
     if(!Number.isFinite(price)||price<=0||t<model.priceUpdatedAt)return;
@@ -118,7 +136,8 @@
     lastPrice=price;lastPriceAt=Date.now();model.priceUpdatedAt=t;model.spot=price;model.spotStatus='ready';
     recordSecond(currentTime());
     renderBannerPrice();
-    if(Date.now()-lastPriceBroadcast>=PRICE_UPDATE_MS){lastPriceBroadcast=Date.now();broadcast('btc-price-update');}
+    // Card odds refresh from the 1s syncMarkets tick; avoid a second render pass here.
+    lastPriceBroadcast=Date.now();
   }
   /** Calculate an illustrative synthetic price; these values cannot execute orders. */ function demoPrice(minute,second=0){return coin.demoBase*(1+(minute*1.5+Math.sin(minute*.48)*19+Math.sin(minute*1.8)*4+Math.sin(second*.5)*1.4)/67450);}
   /** Populate the synthetic preview hour with deterministic chart points. */ function demoHistory(now) {
@@ -255,7 +274,7 @@
       let data;try{data=JSON.parse(event.data);}catch{return;}
       if(data.type!=='ticker'||data.product_id!==coin.product)return;
       const price=Number(data.price),t=Date.parse(data.time);
-      if(!Number.isFinite(price)||price<=0||!Number.isFinite(t)||Date.now()-t>15000||t>Date.now()+5000)return;
+      if(!Number.isFinite(price)||price<=0||!Number.isFinite(t)||Date.now()-t>maxAge()||t>Date.now()+model.MAX_FUTURE_QUOTE_SKEW_MS)return;
       if(hourOf(Date.now())!==hour)resetHour(Date.now());
       model.feedConnection='connected';appendPoint(t,price);backoff=1000;
       $('feed-message').textContent='';$('feed-message').hidden=true;
@@ -271,6 +290,7 @@
   }
   /** Reset chart and benchmark state for a UTC hour before loading its history. */ function resetHour(now,targetHour=hourOf(now)) {
     lastPlotAt=-Infinity;
+    invalidateChartLayout();
     previousBannerPrice=undefined;bannerTrend='';
     $('feed-message').textContent='';$('feed-message').hidden=true;
     hour=targetHour;historical=hour<hourOf(now);model.isHistorical=historical;model.feedMode=mode;model.priceUpdatedAt=0;model.spotStatus='loading';model.historyStatus='loading';model.feedConnection='disconnected';model.historyUpdatedAt=0;historyFailed=false;points=[];candles=[];lastPrice=null;lastPriceAt=0;model.spot=NaN;
@@ -312,16 +332,13 @@
     $('segment-results').replaceChildren(...markers);
   }
   /** Keep the Y-axis labels inside the visible hour scroller while the wide timeline pans. */
-  function pinPriceScale(){
-    const timeline=$('hour-overview'),high=$('chart-high'),low=$('chart-low'),plot=$('btc-chart')?.parentElement;
-    if(!timeline||!high||!low||!plot||timeline.hidden)return;
-    const plotRect=plot.getBoundingClientRect(),viewRect=timeline.getBoundingClientRect();
-    const plotRight=Number.isFinite(plotRect.right)?plotRect.right:(plotRect.left||0)+(plotRect.width||0);
-    const viewRight=Number.isFinite(viewRect.right)?viewRect.right:(viewRect.left||0)+(viewRect.width||0);
-    if(!(plotRect.width>0)||!(viewRect.width>0))return;
-    const inset=`${Math.max(0,plotRight-viewRight)+8}px`;
-    if(high.style.right!==inset)high.style.right=inset;
-    if(low.style.right!==inset)low.style.right=inset;
+  function pinPriceScale(force=false){
+    const timeline=$('hour-overview'),high=$('chart-high'),low=$('chart-low');
+    if(!timeline||!high||!low||timeline.hidden)return;
+    const layout=measureChartLayout(force);
+    if(!layout||!(layout.plotW>0)||!(layout.viewW>0))return;
+    if(high.style.right!==layout.inset)high.style.right=layout.inset;
+    if(low.style.right!==layout.inset)low.style.right=layout.inset;
   }
   /** Project valid price points into SVG coordinates and update chart and benchmark labels. */ function draw(now,force=false) {
     const displayTime=historical?hour+3600000:now;
@@ -338,12 +355,14 @@
     $('price-context').textContent=coin.feed==='oilpriceapi'?'SPOT ASSESSMENT · USD / BARREL':historical?'HOUR CLOSE':mode==='demo'?'SYNTHETIC PREVIEW':simulated()?'SIMULATED · USD / BARREL':coin.feed==='twelvedata'?'LIVE SPOT · USD / BARREL':'LIVE SPOT';
     $('market-heading').textContent=historical?'Settlement history · results':'Choose your market';
     const fraction=Math.max(0,Math.min(1,(now-hour)/3600000));
-    const stack=$('timeline-stack'),chart=$('btc-chart'),bounds=chart.getBoundingClientRect(),stackBounds=stack.getBoundingClientRect();
+    const stack=$('timeline-stack'),layout=measureChartLayout(force);
     // Match the hourly chart's live marker to its plot bounds.
     stack.style.setProperty('--hour-progress',`${fraction*100}%`);
-    stack.style.setProperty('--cursor-x',`${bounds.left-stackBounds.left+fraction*bounds.width}px`);
-    stack.style.setProperty('--cursor-top',`${bounds.top-stackBounds.top}px`);
-    pinPriceScale();
+    if(layout){
+      stack.style.setProperty('--cursor-x',`${layout.chartL-layout.stackL+fraction*layout.chartW}px`);
+      stack.style.setProperty('--cursor-top',`${layout.chartT-layout.stackT}px`);
+    }
+    pinPriceScale(false);
     $('time-cursor-label').textContent=clock(now);
     const wallTime=Date.now();
     const currentClock=$('workspace-clock');
@@ -467,8 +486,8 @@
   $('current-hour').addEventListener('click',()=>navigateHour(hourOf(currentTime())));
   window.addEventListener('market-overview',()=>draw(currentTime(),true));
   window.addEventListener('market-duration-change',()=>draw(currentTime(),true));
-  window.addEventListener('resize',()=>draw(currentTime(),true));
-  $('hour-overview').addEventListener('scroll',pinPriceScale,{passive:true});
+  window.addEventListener('resize',()=>{invalidateChartLayout();draw(currentTime(),true);});
+  $('hour-overview').addEventListener('scroll',()=>{invalidateChartLayout();pinPriceScale(true);},{passive:true});
   document.querySelectorAll('[data-coin]').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.coin!==coin.symbol)selectCoin(button.dataset.coin);}));
   let savedCoin=window.PredictCoins.available[0].symbol;try{const preference=localStorage.getItem(`predict_selected_coin_${window.Predict60Category?.id||'crypto'}`)||localStorage.getItem('predict_selected_coin');if(window.PredictCoins.available.some(coin=>coin.symbol===preference))savedCoin=preference;}catch{}
   selectCoin(savedCoin);frameId=setTimeout(()=>frame(performance.now()),1000);

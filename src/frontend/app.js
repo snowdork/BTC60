@@ -53,7 +53,8 @@
 
     $('price-health').textContent=model.feedMode==='demo'?'Synthetic preview':model.isHistorical?'Historical view':state.age===null?'Spot: no live update':`${model.coin.feed==='simulated'?'Simulated price':model.coin.feed==='twelvedata'?'Oil spot':'Spot'} updated ${state.age}s ago`;
     $('history-health').textContent=model.feedMode==='demo'?'Synthetic benchmarks':model.historyStatus==='ready'?'History loaded':model.historyStatus==='error'?'History unavailable':'Loading history';
-    $('execution-health').textContent=state.ready?`Data ready · ${model.calibrations?.[model.coin.symbol]?'Calibrated':'Uncalibrated'} model`:state.reason;
+    const desk=window.Predict60Category?.name||'Market';
+    $('execution-health').textContent=state.ready?`${desk} ready · ${model.calibrations?.[model.coin.symbol]?'Calibrated':'Baseline'} odds`:state.reason;
     $('execution-health').style.color=state.ready?'var(--green)':'var(--amber)';
     $('submit-prediction').disabled=exhausted||!state.ready||(side!==null&&!q)||!account.ready;
     $('submit-prediction').textContent=exhausted?'NO CREDITS':!state.ready?state.reason:side===null?'Pick Up or Down':!account.user?'Log in to predict →':`Review ${side==='up'?'Up':'Down'} prediction →`;
@@ -102,7 +103,7 @@
     renderReviewChance();
     const assessment=model.coin.feed==='oilpriceapi'&&model.feedMode==='live'&&!model.isHistorical;
     const now=Date.now(),age=now-model.priceUpdatedAt;
-    const fresh=model.feedMode==='demo'||(model.feedConnection==='connected'&&!model.paused&&Number.isFinite(age)&&model.priceUpdatedAt>0&&age>=-5000&&age<=(model.coin.maxPriceAgeMs||15000));
+    const fresh=model.feedMode==='demo'||(model.feedConnection==='connected'&&!model.paused&&Number.isFinite(age)&&model.priceUpdatedAt>0&&age>=-model.MAX_FUTURE_QUOTE_SKEW_MS&&age<=(model.coin.maxPriceAgeMs||model.DEFAULT_MAX_PRICE_AGE_MS));
     markets.forEach(m=>{
       const nodes=marketElements.get(m.id);
       if(!nodes?.price)return;
@@ -127,9 +128,7 @@
         if(nodes.coin.alt!==model.coin.name)nodes.coin.alt=model.coin.name;
         setText(nodes.coinName,model.coin.symbol);
         setText(nodes.strike,m.status==='queued'?'Set at open':Number.isFinite(strike)?price(strike):'—');
-        const queued=m.status==='queued',boundary=queued?m.startsAt:m.endsAt;
-        const seconds=Math.max(0,Math.ceil((boundary-model.now)/1000));
-        setText(nodes.countdown,m.status==='settled'?'Interval ended':Number.isFinite(seconds)?`${queued?'Starts in':'Ends in'} ${Math.floor(seconds/60)}m ${String(seconds%60).padStart(2,'0')}s${!queued&&seconds<=5?' · Betting closed':''}`:'Waiting for interval time');
+        setText(nodes.countdown,model.formatCountdown({status:m.status,startsAt:m.startsAt,endsAt:m.endsAt,now:model.now}));
       }
       if(nodes.reference){
         if(nodes.reference.hidden===assessment)nodes.reference.hidden=!assessment;
@@ -219,20 +218,33 @@
       container.hidden=!saved.length;
     });
   }
-  /** Render markets from the latest account, market, and interface state. */ function renderMarkets() {
+  let marketsStructureKey='';
+  /** Signature for hour/coin/id set and status/benchmark fields that need card markup. */ function marketsStructureSignature(){
+    const model=window.PredictModel;
+    return `${model.hour}|${model.coin?.symbol}|${markets.map(m=>`${m.id}:${m.status}:${m.strike}:${m.close}:${m.startsAt}`).join(',')}`;
+  }
+  /** Render markets from the latest account, market, and interface state. */ function renderMarkets(force=false) {
+    const signature=marketsStructureSignature();
+    const grid=$('market-grid');
+    if(!force&&signature===marketsStructureKey&&marketElements.size){
+      renderSegmentPredictions();
+      renderChances();
+      return;
+    }
+    marketsStructureKey=signature;
     // Key scroll reset on the UTC hour only — coin is part of PredictModel.hour and must not re-pan the timeline.
     const hourKey=String(window.PredictModel.displayHour??'');
-    const grid=$('market-grid'),resetScroll=grid.dataset.hour!==hourKey||grid.dataset.scrollPending==='true';
+    const resetScroll=grid.dataset.hour!==hourKey||grid.dataset.scrollPending==='true';
     if(grid.dataset.hour!==hourKey)delete grid.dataset.selection;
     grid.dataset.hour=hourKey;
     grid.dataset.scrollPending=String(grid.offsetParent===null);
-    $('market-grid').innerHTML=[60,15,30,5].map(minutes=>{
+    grid.innerHTML=window.PredictModel.MARKET_DURATIONS.map(minutes=>{
       const items=markets.filter(m=>m.minutes===minutes);
       return `<div class="tier" data-duration="${minutes}"><div class="tier-label"><span>${minutes}m</span><img class="tier-coin-icon" width="24" height="24" alt="">${minutes<=5?`<div class="tier-tools"><button type="button" data-tier-now="${minutes}" aria-label="Show current ${minutes}-minute market">Now</button><button type="button" data-tier-detail="${minutes}" aria-label="Select current ${minutes}-minute interval">Select</button></div>`:''}</div><div class="tier-cards" style="--columns:${items.length}" ${minutes<=5?`role="group" aria-label="Twelve five-minute markets aligned with the hourly chart."`:''}>${items.map(m=>{
         return window.PredictSegmentCard.markup(m,{selected:grid.dataset.selection===`${m.id}:${m.startsAt}`});
       }).join('')}</div></div>`;
     }).join('');
-    $('market-grid').querySelectorAll('.tier-cards').forEach(row=>{
+    grid.querySelectorAll('.tier-cards').forEach(row=>{
       if(resetScroll&&row.closest('[data-duration]').dataset.duration==='5'){
         const active=row.querySelector('.market-card.open');
         const timeline=$('hour-overview');
@@ -240,12 +252,12 @@
         if(active)timeline.scrollLeft=Math.max(0,active.getBoundingClientRect().left-timeline.getBoundingClientRect().left+timeline.scrollLeft-gutter-12);
       }
     });
-    $('market-grid').querySelectorAll('.tier-coin-icon').forEach(icon=>{
+    grid.querySelectorAll('.tier-coin-icon').forEach(icon=>{
       icon.src=window.PredictModel.coin.icon||'assets/coins/btc.svg';
       icon.alt=window.PredictModel.coin.symbol;
     });
     marketElements.clear();
-    $('market-grid').querySelectorAll('[data-market]').forEach(card=>{
+    grid.querySelectorAll('[data-market]').forEach(card=>{
       marketElements.set(card.dataset.market,{card,action:card.querySelector('.segment-action'),now:card.querySelector('[data-segment-now]'),reference:card.querySelector('[data-reference-price]'),predictions:card.querySelector('[data-predictions]'),up:card.querySelector('.segment-odds-up'),down:card.querySelector('.segment-odds-down'),price:card.querySelector('.segment-current-price'),direction:card.querySelector('[data-direction-indicator]'),arrow:card.querySelector('.segment-direction-arrow'),change:card.querySelector('.segment-direction-change'),coin:card.querySelector('[data-detail-coin]'),coinName:card.querySelector('[data-detail-coin-name]'),strike:card.querySelector('[data-detail-strike]'),status:card.querySelector('[data-detail-status]'),countdown:card.querySelector('[data-detail-countdown]'),chances:card.querySelector('.segment-chances'),summary:card.querySelector('.segment-summary'),movement:card.querySelector('[data-detail-movement]')});
     });
     renderSegmentPredictions();
@@ -265,10 +277,12 @@
   }
   /** Match the prediction panel's clock badge to the selected interval. */
   function renderIntervalClock(){
-    const clock=$('ticket-interval-clock');
+    const model=window.PredictModel,clock=$('ticket-interval-clock');
     clock.dataset.duration=String(market.minutes);
-    clock.setAttribute('aria-label',`${market.minutes}-minute interval`);
-    $('ticket-interval-minutes').textContent=String(market.minutes);
+    clock.setAttribute('aria-label',`${model.durationPhrase(market.minutes)} interval`);
+    $('ticket-interval-minutes').textContent=model.durationValueLabel(market.minutes);
+    const unit=clock.querySelector?.('small');
+    if(unit)unit.textContent=model.durationUnitLabel(market.minutes).toUpperCase();
   }
   /** Render interval details from the latest account, market, and interface state. */ function renderIntervalDetails(){
     const model=window.PredictModel,queued=market.status==='queued';
@@ -277,7 +291,7 @@
     const result=!queued&&Number.isFinite(strike)&&Number.isFinite(close)?outcome(strike,close):null;
     $('interval-result').textContent=queued?'Upcoming interval':result?`${result==='up'?'↑ Up':'↓ Down'} settled`:'Awaiting settlement price';
     $('interval-result').style.color=queued?'var(--amber)':result==='up'?'var(--green)':result==='down'?'var(--red)':'var(--muted)';
-    const facts=[['Coin',`${model.coin.name} (${model.coin.symbol})`],['Duration',`${market.minutes} minutes`],['Time frame',`${market.start} – ${market.end} UTC`]];
+    const facts=[['Coin',`${model.coin.name} (${model.coin.symbol})`],['Duration',model.durationPhrase(market.minutes)],['Time frame',`${market.start} – ${market.end} UTC`]];
     if(Number.isFinite(market.startsAt))facts.push(['Date',new Date(market.startsAt).toISOString().slice(0,10)]);
     if(queued){facts.push(['Starting target','Set when the interval opens']);}
     else{
@@ -305,9 +319,9 @@
     $('ticket-coin-icon').src=window.PredictModel.coin.icon||'assets/coins/btc.svg';
     $('ticket-coin-icon').alt=window.PredictModel.coin.symbol;
     if(!open)renderIntervalDetails();
-    $('ticket-duration').textContent=`${market.minutes} MIN`;
+    $('ticket-duration').textContent=window.PredictModel.formatPlayBadge(market.minutes);
     renderIntervalClock();
-    $('ticket-selected-duration').textContent=`${market.minutes}-minute ${open?'prediction':queued?'interval':'settlement'}`;
+    $('ticket-selected-duration').textContent=`${window.PredictModel.durationPhrase(market.minutes)} ${open?'prediction':queued?'interval':'settlement'}`;
     $('ticket-selected-range').textContent=`${market.start} – ${market.end} UTC`;
     $('ticket-status').textContent=open?'OPEN':queued?'UPCOMING':'SETTLED';
     $('ticket-status').className='badge '+(open?'green':'neutral');
@@ -332,7 +346,7 @@
     pendingPositions.forEach(p=>{
       const label=document.getElementById(`pending-time-${p.id}`);if(!label)return;
       const seconds=Math.max(0,Math.ceil(p.ends_at-Date.now()/1000));
-      const status=seconds?`${Math.floor(seconds/60)}m ${String(seconds%60).padStart(2,'0')}s left`:'Awaiting settlement';
+      const status=seconds?`${window.PredictModel.formatRemaining(seconds*1000)} left`:'Awaiting settlement';
       label.textContent=`${p.start}–${p.end} UTC · ${new Date(p.starts_at*1000).toISOString().slice(0,10)} · ${status}`;
     });
   }
@@ -346,7 +360,7 @@
     $('positions-list').replaceChildren(...pending.map(p=>{
       const row=document.createElement('div');row.className='position-row';
       const detail=document.createElement('div'),title=document.createElement('strong'),time=document.createElement('small');
-      title.textContent=`${p.side==='up'?'↗ Up':'↘ Down'} · ${p.coin} · ${p.minutes} min`;title.style.color=p.side==='up'?'var(--green)':'var(--red)';
+      title.textContent=`${p.side==='up'?'↗ Up':'↘ Down'} · ${p.coin} · ${window.PredictModel.formatPlayBadge(p.minutes)}`;title.style.color=p.side==='up'?'var(--green)':'var(--red)';
       time.id=`pending-time-${p.id}`;detail.append(title,time);
       const values=document.createElement('div'),cost=document.createElement('strong'),contracts=document.createElement('small');cost.textContent=money(p.cost);contracts.textContent=`${shares(p.contracts)} shares · ${money(Math.ceil(p.cost_cents*100/p.cents)/100)} if correct`;values.append(cost,contracts);row.append(detail,values);return row;
     }));
@@ -427,12 +441,44 @@
       $('last-hour-range').textContent='—';$('last-hour-score').textContent='—';$('last-hour-state').textContent=account.user?'Loading results…':'Log in to see your score';
     }
   }
+  /** Paint the top HUD strip for the last six settled win/loss results. */ function renderPredictionTrend(){
+    const strip=$('prediction-trend'),list=$('prediction-trend-list');
+    if(!strip||!list)return;
+    const rows=window.PredictModel.recentPredictionTrend(account.user?account.predictions:[],{limit:6});
+    strip.hidden=!account.user||!rows.length;
+    if(strip.hidden){if(list.childNodes.length)list.replaceChildren();return;}
+    const signature=rows.map(row=>`${row.id}:${row.netCents}`).join('|');
+    if(list.dataset.signature===signature)return;
+    list.dataset.signature=signature;
+    list.replaceChildren(...rows.map(row=>{
+      const item=document.createElement('li');
+      item.className=`hud-trend-item ${row.won?'win':'loss'}`;
+      item.title=`${row.coin} · ${row.interval} · ${row.side==='up'?'Up':'Down'} · ${row.won?'Won':'Lost'} ${row.amount}`;
+      const mark=document.createElement('span');
+      mark.className='hud-trend-mark';
+      mark.setAttribute('aria-hidden','true');
+      mark.textContent=row.won?'▲':'▼';
+      const meta=document.createElement('span');
+      meta.className='hud-trend-meta';
+      const interval=document.createElement('strong');
+      interval.textContent=row.interval;
+      const amount=document.createElement('small');
+      amount.textContent=row.amount;
+      meta.append(interval,amount);
+      const sr=document.createElement('span');
+      sr.className='sr-only';
+      sr.textContent=`${row.won?'Win':'Loss'} ${row.interval} ${row.amount}`;
+      item.append(mark,meta,sr);
+      return item;
+    }));
+  }
   /** Render account from the latest account, market, and interface state. */ function renderAccount(){
     const positions=account.user?account.predictions.filter(p=>p.mode==='contest').map(p=>({...p,marketId:p.market_id,minutes:Number(p.market_id.split('-')[0]),start:new Date(p.starts_at*1000).toISOString().slice(11,16),end:new Date(p.ends_at*1000).toISOString().slice(11,16),cost:p.cost_cents/100})):[];
     pendingPositions=positions.filter(p=>p.settled_at==null);
     predictionIndex.clear();
     positions.forEach(p=>{const key=predictionKey(p.coin,p.marketId,p.starts_at*1000);if(!predictionIndex.has(key))predictionIndex.set(key,[]);predictionIndex.get(key).push(p);});
     renderLastHourScore();
+    renderPredictionTrend();
     $('positions-storage').textContent=account.user?'Live orders only':'Log in to save predictions';
     renderSegmentPredictions();renderPositions();renderTicket();
   }
@@ -444,6 +490,13 @@
     delete $('market-grid').dataset.selection;
     marketElements.forEach(({card})=>card.classList.remove('selected'));
   });
+  window.addEventListener('detail-market-active',event=>{
+    const next=event.detail?.market;
+    if(!next||!Number.isFinite(next.startsAt)||!next.id)return;
+    market=next;
+    renderTicket();
+  });
+
   $('market-grid').addEventListener('click',event=>{
     const detail=event.target.closest('[data-tier-detail]');
     if(detail){window.dispatchEvent(new CustomEvent('market-interval-select',{detail:{minutes:Number(detail.dataset.tierDetail)}}));return;}
@@ -458,16 +511,15 @@
   window.addEventListener('detail-predict',event=>{
     const inspected=event.detail.market;
     const selected=markets.find(m=>m.id===event.detail.id&&m.startsAt===event.detail.startsAt)||
-      (inspected&&inspected.id===event.detail.id&&inspected.startsAt===event.detail.startsAt&&['settled','queued'].includes(inspected.status)?inspected:null);
+      (inspected&&inspected.id===event.detail.id&&inspected.startsAt===event.detail.startsAt?inspected:null);
     if(!selected)return;
     market=selected;side=selected.status==='open'&&['up','down'].includes(event.detail.side)?event.detail.side:null;review=null;$('review-dialog').close();
     marketElements.forEach(({card},id)=>card.classList.toggle('selected',id===market.id));
     renderTicket();if(!$('prediction-dialog').open)$('prediction-dialog').showModal();
   });
-  window.addEventListener('coin-change',()=>{delete $('market-grid').dataset.selection;$('prediction-dialog').close();initialMarketChosen=false;side=null;review=null;$('review-dialog').close();renderMarkets();renderTicket();});
+  window.addEventListener('coin-change',()=>{delete $('market-grid').dataset.selection;$('prediction-dialog').close();initialMarketChosen=false;side=null;review=null;$('review-dialog').close();marketsStructureKey='';renderMarkets(true);renderTicket();});
   window.addEventListener('btc-market-update',()=>{if(!initialMarketChosen){const active=markets.find(m=>m.minutes===15&&m.status==='open'&&Number.isFinite(m.strike));if(active){market=active;initialMarketChosen=true;}}if(review&&review.hour!==window.PredictModel.hour&&!reviewExpired()){review=null;$('review-dialog').close();}renderMarkets();renderTicket();renderReviewChance();});
-  window.addEventListener('btc-chances-update',renderChances);
-  window.addEventListener('btc-price-update',renderChances);
+  window.addEventListener('btc-chances-update',()=>{renderChances();renderTicket();renderReviewChance();});
   setInterval(()=>{renderPendingTimes();renderReviewTiming();},1000);
-  renderMarkets();renderAccount();
+  renderMarkets(true);renderAccount();
 })();

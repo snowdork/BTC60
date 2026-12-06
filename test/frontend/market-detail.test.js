@@ -26,7 +26,7 @@ function detailHarness({predictions=[],user={id:1},scriptSource=null}={}){
   card.querySelector=selector=>{selectors++;if(!nodes.has(selector))nodes.set(selector,node());return nodes.get(selector);};return card;
  });
  const get=id=>{if(!elements.has(id))elements.set(id,node());return elements.get(id);};
- const durations=[5,15,30,60].map(minutes=>{const button=node();button.dataset.detailDuration=String(minutes);return button;});
+ const durations=[5,15,30,60,240,720,1440].map(minutes=>{const button=node();button.dataset.detailDuration=String(minutes);if(minutes>=240)button.dataset.longPlay='true';return button;});
  get('detail-cards').querySelectorAll=()=>cards;
  let wallTime=null;
  class FakeDate extends Date{static now(){return wallTime??model.now;}}
@@ -60,11 +60,11 @@ test('single play aligns chart, coin and red timer to the selected interval',()=
 
 test('identical live updates avoid DOM mutations and repeated field lookups',()=>{
  const h=detailHarness();
- h.events.get('btc-price-update')();
+ h.events.get('btc-chances-update')();
  const before=h.stats();
  h.events.get('btc-chances-update')();
  assert.deepEqual(h.stats(),before);
- h.model.spot=102;h.events.get('btc-price-update')();
+ h.model.spot=102;h.events.get('btc-chances-update')();
  assert.equal(h.field(0,'price').textContent,'$102.00');
  assert(h.stats().writes>before.writes);
 });
@@ -74,7 +74,7 @@ test('saved history is indexed once between account updates and refreshes in-pla
  const predictions=Array.from({length:1000},(_,i)=>({id:String(i),mode:'contest',get coin(){scanned++;return 'ETH';},market_id:'15-0',starts_at:0,ends_at:900}));
  const h=detailHarness({predictions});
  assert.equal(scanned,1000);
- h.events.get('btc-price-update')();h.events.get('btc-chances-update')();
+ h.events.get('btc-chances-update')();
  assert.equal(scanned,1000);
  const start=Date.UTC(2026,10,2,17,15)/1000;
  predictions.push({id:'new',mode:'contest',coin:'BTC',market_id:'15-1',starts_at:start,ends_at:start+900,side:'up',cost_cents:1000,cents:60,settled_at:null});
@@ -86,7 +86,7 @@ test('saved history is indexed once between account updates and refreshes in-pla
 test('interval chart reconnects observed prices when returning to a play',()=>{
  const h=detailHarness();
  h.model.secondPoints=[{t:h.model.now-5000,price:101},{t:h.model.now-4000,price:102},{t:h.model.now,price:101}];
- h.events.get('btc-price-update')();
+ h.events.get('btc-chances-update')();
  assert.equal((h.get('play-line').attrs.d.match(/M/g)||[]).length,1);
  h.click('show-overview');h.click('show-detail');
  assert.equal((h.get('play-line').attrs.d.match(/M/g)||[]).length,1);
@@ -98,7 +98,7 @@ test('segment odds follow estimates and hide when data becomes unavailable',()=>
  h.model.estimateChances=()=>({up:61,down:39});h.events.get('btc-chances-update')();
  assert.equal(h.field(0,'up-chance').textContent,'61');
  assert.equal(h.field(0,'down-chance').textContent,'39');
- h.model.estimateChances=()=>({up:34,down:66});h.events.get('btc-price-update')();
+ h.model.estimateChances=()=>({up:34,down:66});h.events.get('btc-chances-update')();
  assert.equal(h.field(0,'up-chance').textContent,'34');
  assert.equal(h.field(0,'down-chance').textContent,'66');
  h.model.feedConnection='disconnected';h.events.get('btc-chances-update')();
@@ -125,6 +125,22 @@ test('single-click interval selections keep the chosen view; Hour clears selecti
  assert(h.durations.every(button=>button.attrs['aria-pressed']==='false'));
  h.click('show-detail');
  assert.equal(h.get('play-timeframe').textContent,'17:25 – 17:30 UTC','clearing a selection returns Interval to the current play');
+});
+
+test('long plays force Interval view and lock the Hour switch',()=>{
+ const h=detailHarness();
+ h.click('show-overview');
+ assert.equal(h.get('hour-overview').hidden,false);
+ h.durations.find(button=>button.dataset.detailDuration==='240').listeners.click();
+ assert.equal(h.get('market-detail').hidden,false);
+ assert.equal(h.get('hour-overview').hidden,true);
+ assert.equal(h.get('show-overview').disabled,true);
+ assert.equal(h.get('show-overview').attrs['aria-disabled'],'true');
+ assert.equal(h.get('play-interval-minutes').textContent,'4');
+ assert.equal(h.get('play-interval-clock').attrs['aria-label'],'4-hour interval');
+ assert.equal(h.get('market-detail').dataset.duration,'240');
+ assert.equal(h.field(0,'action').disabled,false,'open long plays stay orderable off the Hour grid');
+ assert.equal(h.dispatched.some(event=>event.type==='detail-market-active'&&event.detail?.market?.minutes===240),true);
 });
 
 test('double-clicking a card moves between Hour and its exact interval',()=>{
@@ -180,12 +196,12 @@ test('minute summary arrows follow the selected interval and wait for completed,
  assert.equal(markers()[3].className,'minute-arrow');
  assert.equal(markers()[5].className,'minute-arrow');
  assert.equal(markers()[12].className,'minute-arrow');
- const previous=markers();h.events.get('btc-price-update')();
+ const previous=markers();h.events.get('btc-chances-update')();
  assert.equal(markers(),previous,'price ticks preserve the summary');
  h.model.now+=60000;h.model.priceUpdatedAt=h.model.now;h.events.get('btc-market-update')();
  assert.equal(markers()[10].className,'minute-arrow up');
  assert.equal(markers()[11].className,'minute-arrow current');
- for(const button of h.durations){
+ for(const button of h.durations.filter(button=>Number(button.dataset.detailDuration)<=60)){
   button.listeners.click();
   assert.equal(h.get('play-interval-clock').attrs['data-duration'],button.dataset.detailDuration);
   assert.equal(h.get('play-interval-clock').attrs['aria-label'],`${button.dataset.detailDuration}-minute interval`);
@@ -205,7 +221,7 @@ test('the selected segment separates colored odds from the actual percentage mov
  assert.equal(h.field(0,'down-chance').textContent,'39');
  assert.equal(h.field(0,'movement').textContent,'↑ Up +1.00%');
  assert.equal(h.field(0,'movement').dataset.direction,'up');
- h.model.spot=99;h.events.get('btc-price-update')();
+ h.model.spot=99;h.events.get('btc-chances-update')();
  assert.equal(h.field(0,'movement').textContent,'↓ Down −1.00%');
  assert.equal(h.field(0,'movement').dataset.direction,'down');
  h.model.feedConnection='disconnected';h.events.get('btc-chances-update')();
@@ -229,7 +245,7 @@ test('saved execution tags match the coin and exact interval, retain their perce
  const labels=()=>h.field(0,'predictions').children.map(tag=>tag.textContent);
  assert.deepEqual(labels(),['↑ Up · 12.50 credits @ 63%','↓ Down · 8.50 credits @ 27%']);
  assert.equal(h.field(0,'predictions').hidden,false);
- h.model.estimateChances=()=>({up:71,down:29});h.events.get('btc-price-update')();
+ h.model.estimateChances=()=>({up:71,down:29});h.events.get('btc-chances-update')();
  assert.deepEqual(labels(),['↑ Up · 12.50 credits @ 63%','↓ Down · 8.50 credits @ 27%']);
  h.click('play-previous');assert.equal(h.field(0,'predictions').hidden,true);
  h.click('play-next');assert.equal(h.field(0,'predictions').hidden,false);
@@ -254,7 +270,7 @@ test('the graph never retracts when quotes arrive between timer ticks or the con
   h.setWallTime(baseTime+elapsed);
   if(elapsed%1000){h.model.priceUpdatedAt=baseTime+elapsed;h.model.spot+=.1;}
   else h.model.now=baseTime+elapsed;
-  h.events.get('btc-price-update')();
+  h.events.get('btc-chances-update')();
   const tip=Number(h.get('play-tip').attrs.cx),cursor=parseFloat(h.get('play-cursor').style.left)*10;
   assert(tip>=previousX,'the endpoint must move forward across quote and timer updates');
   assert(Math.abs(tip-cursor)<1e-9,'live endpoint and timer must use the same time');
@@ -433,7 +449,7 @@ test('play reuses history across price ticks and refreshes replaced candles',()=
  const h=detailHarness(),inputs=[];
  const plot=h.model.minutePlot;
  h.model.minutePlot=(candles,...args)=>{inputs.push(candles);return plot(candles,...args);};
- h.events.get('btc-price-update')();
+ h.events.get('btc-chances-update')();
  const line=h.get('play-line').attrs.d;
  h.events.get('btc-chances-update')();
  assert.equal(inputs[0],inputs[1]);

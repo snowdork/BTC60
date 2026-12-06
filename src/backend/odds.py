@@ -5,6 +5,7 @@ from pathlib import Path
 
 VERSION = 'ewma-normal-v1'
 CALIBRATION_PATH = Path(__file__).resolve().parents[2] / 'data' / 'odds-calibration.json'
+_CALIBRATION_CACHE = {'mtime': None, 'data': {}}
 
 
 def minute_volatility(candles, now):
@@ -29,7 +30,13 @@ def minute_volatility(candles, now):
 def calibrations():
     """Load compatible, finite calibration coefficients; return an empty mapping when no artifact exists."""
     if not CALIBRATION_PATH.exists():
-        return {}
+        if _CALIBRATION_CACHE['mtime'] is not None or _CALIBRATION_CACHE['data']:
+            _CALIBRATION_CACHE['mtime'] = None
+            _CALIBRATION_CACHE['data'] = {}
+        return _CALIBRATION_CACHE['data']
+    mtime = CALIBRATION_PATH.stat().st_mtime
+    if _CALIBRATION_CACHE['mtime'] == mtime:
+        return _CALIBRATION_CACHE['data']
     data = json.loads(CALIBRATION_PATH.read_text())
     if data.get('version') != VERSION:
         raise ValueError('Incompatible odds calibration version.')
@@ -37,6 +44,8 @@ def calibrations():
     for entry in result.values():
         if not (math.isfinite(entry['slope']) and entry['slope'] > 0 and math.isfinite(entry['intercept'])):
             raise ValueError('Invalid odds calibration.')
+    _CALIBRATION_CACHE['mtime'] = mtime
+    _CALIBRATION_CACHE['data'] = result
     return result
 
 

@@ -3,13 +3,13 @@ import os
 import time
 from urllib.parse import urlsplit
 
-DAILY_CREDITS = 10000
-HOURLY_CREDITS = 10000
+import CONST
+
+DAILY_CREDITS = CONST.DAILY_CREDITS
+HOURLY_CREDITS = CONST.HOURLY_CREDITS
 RULE_VERSION = 'daily-10k-active-hourly-presence-v8'
-# Match /api/community: a signed-in heartbeat within this window counts as active.
-ACTIVE_WINDOW_SECONDS = 300
-# Public hourly/daily boards show the top ten ranks (ties may expand the winner set).
-LEADERBOARD_LIMIT = 10
+ACTIVE_WINDOW_SECONDS = CONST.ACTIVE_WINDOW_SECONDS
+LEADERBOARD_LIMIT = CONST.LEADERBOARD_LIMIT
 
 
 def day_start(seconds):
@@ -265,6 +265,21 @@ def _hour_earns_grant(conn, user_id, cursor, granted):
     return cursor in granted or _hour_had_activity(conn, user_id, cursor)
 
 
+def _day_hour_ledger(conn, user_id, day, hour):
+    """Batch per-hour spent/returned/play counts for ``[day, hour]`` in one query."""
+    rows = conn.execute("""SELECT h.starts_at AS hour,
+      COALESCE(SUM(p.cost_cents),0) AS spent,
+      COALESCE(SUM(s.payout_cents),0) AS returned,
+      COUNT(p.id) AS plays
+      FROM contest_entries e
+      JOIN contests h ON h.id=e.hourly_id
+      JOIN predictions p ON p.id=e.prediction_id
+      LEFT JOIN settlements s ON s.prediction_id=p.id
+      WHERE h.kind='hourly' AND h.starts_at>=? AND h.starts_at<=? AND p.user_id=?
+      GROUP BY h.starts_at""", (day, hour, user_id)).fetchall()
+    return {row['hour']: row for row in rows}
+
+
 def _wallet_state(conn, user_id, day, hour):
     """Simulate daily 10k + one 10k grant for each active GMT hour through ``hour``.
 
@@ -279,14 +294,17 @@ def _wallet_state(conn, user_id, day, hour):
     grant_cents = daily_cents
     awarded = []
     granted = _granted_hours(conn, user_id, day, hour)
+    ledger = _day_hour_ledger(conn, user_id, day, hour)
     cursor = day
     while cursor <= hour:
-        if _hour_earns_grant(conn, user_id, cursor, granted):
+        row = ledger.get(cursor)
+        if cursor in granted or (row is not None and row['plays'] > 0):
             remaining += hourly_cents
             grant_cents += hourly_cents
             awarded.append(cursor)
-        totals = _hour_totals(conn, user_id, cursor)
-        remaining = remaining - totals['spent'] + totals['returned']
+        spent = row['spent'] if row is not None else 0
+        returned = row['returned'] if row is not None else 0
+        remaining = remaining - spent + returned
         cursor += 3600
     return {
         'daily_eligible': daily_eligible,
@@ -304,13 +322,17 @@ def enter(conn, prediction_id, user_id, coin, starts_at, ends_at, cost_cents):
 
     Daily 10k: signup day, or activity in the prior 24 hours.
     Hourly 10k: logged-on presence at/after the hour, or placing a prediction this hour.
+    Multi-hour Interval plays (4h/12h/24h) must stay inside one GMT day and attribute
+    spend/grants to the GMT hour when the play starts.
     """
-    hour = (ends_at - 1) // 3600 * 3600
-    day = day_start(hour)
-    if not hour <= starts_at < ends_at <= hour + 3600:
-        raise ValueError('Contest predictions must fit within one GMT hour.')
-    if day_start(starts_at) != day:
+    if not isinstance(starts_at, int) or not isinstance(ends_at, int) or not starts_at < ends_at:
+        raise ValueError('Invalid prediction window.')
+    if ends_at - starts_at > 86400:
         raise ValueError('Contest predictions must fit within one GMT day.')
+    day = day_start(starts_at)
+    if day_start(ends_at - 1) != day:
+        raise ValueError('Contest predictions must fit within one GMT day.')
+    hour = hour_start(starts_at)
     daily = ensure_period(conn, 'daily', day)
     hourly = ensure_period(conn, 'hourly', hour)
     if daily['finalized_at'] is not None or hourly['finalized_at'] is not None:

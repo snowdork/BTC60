@@ -40,6 +40,16 @@
     "sortOrder": 3
   },
   {
+    "symbol": "BNB",
+    "name": "BNB",
+    "product": "BNB-USD",
+    "precision": 2,
+    "demoBase": 460.0,
+    "icon": "assets/coins/bnb.svg",
+    "enabled": true,
+    "sortOrder": 4
+  },
+  {
     "symbol": "DOGE",
     "name": "Dogecoin",
     "product": "DOGE-USD",
@@ -47,7 +57,7 @@
     "demoBase": 0.085,
     "icon": "assets/coins/doge.svg",
     "enabled": true,
-    "sortOrder": 4
+    "sortOrder": 5
   },
   {
     "symbol": "ADA",
@@ -57,37 +67,7 @@
     "demoBase": 0.27,
     "icon": "assets/coins/ada.svg",
     "enabled": true,
-    "sortOrder": 5
-  },
-  {
-    "symbol": "LINK",
-    "name": "Chainlink",
-    "product": "LINK-USD",
-    "precision": 3,
-    "demoBase": 13.4,
-    "icon": "assets/coins/link.svg",
-    "enabled": true,
-    "sortOrder": 7
-  },
-  {
-    "symbol": "TRUMP",
-    "name": "OFFICIAL TRUMP",
-    "product": "TRUMP-USD",
-    "precision": 3,
-    "demoBase": 4.5,
-    "icon": "assets/coins/trump.svg",
-    "enabled": false,
-    "sortOrder": 10
-  },
-  {
-    "symbol": "AVAX",
-    "name": "Avalanche",
-    "product": "AVAX-USD",
-    "precision": 3,
-    "demoBase": 10.8,
-    "icon": "assets/coins/avax.svg",
-    "enabled": true,
-    "sortOrder": 8
+    "sortOrder": 6
   },
   {
     "symbol": "LTC",
@@ -97,7 +77,27 @@
     "demoBase": 64.65,
     "icon": "assets/coins/ltc.svg",
     "enabled": true,
-    "sortOrder": 6
+    "sortOrder": 7
+  },
+  {
+    "symbol": "LINK",
+    "name": "Chainlink",
+    "product": "LINK-USD",
+    "precision": 3,
+    "demoBase": 13.4,
+    "icon": "assets/coins/link.svg",
+    "enabled": true,
+    "sortOrder": 8
+  },
+  {
+    "symbol": "AVAX",
+    "name": "Avalanche",
+    "product": "AVAX-USD",
+    "precision": 3,
+    "demoBase": 10.8,
+    "icon": "assets/coins/avax.svg",
+    "enabled": true,
+    "sortOrder": 9
   },
   {
     "symbol": "SUI",
@@ -107,6 +107,46 @@
     "demoBase": 1.0,
     "icon": "assets/coins/sui.svg",
     "enabled": true,
-    "sortOrder": 9
+    "sortOrder": 10
+  },
+  {
+    "symbol": "UNI",
+    "name": "Uniswap",
+    "product": "UNI-USD",
+    "precision": 3,
+    "demoBase": 4.0,
+    "icon": "assets/coins/uni.svg",
+    "enabled": true,
+    "sortOrder": 11
+  },
+  {
+    "symbol": "PEPE",
+    "name": "Pepe",
+    "product": "PEPE-USD",
+    "precision": 10,
+    "demoBase": 0.0000035,
+    "icon": "assets/coins/pepe.svg",
+    "enabled": true,
+    "sortOrder": 12
+  },
+  {
+    "symbol": "TRUMP",
+    "name": "OFFICIAL TRUMP",
+    "product": "TRUMP-USD",
+    "precision": 4,
+    "demoBase": 0.75,
+    "icon": "assets/coins/trump.svg",
+    "enabled": true,
+    "sortOrder": 13
+  },
+  {
+    "symbol": "WLFI",
+    "name": "World Liberty Financial",
+    "product": "WLFI-USD",
+    "precision": 6,
+    "demoBase": 0.15,
+    "icon": "assets/coins/wlfi.svg",
+    "enabled": true,
+    "sortOrder": 14
   }
 ]
