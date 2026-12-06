@@ -202,6 +202,59 @@
     attribute($('show-overview'),'aria-disabled',String(longLocked));
     attribute($('show-overview'),'title',longLocked?'Long plays stay on Interval view':'Full hour view');
   }
+  const timerStyleCache=new WeakMap();
+  /** Percent-complete copy for the filled splash inside each interval timer. */
+  function timerPercentLabel(progress){
+    const percent=Math.max(0,Math.min(100,Math.round((Number(progress?.fraction)||0)*100)));
+    return `${percent}%`;
+  }
+  /** Apply ring/hand CSS vars only when the visible timer geometry changes. */
+  function setTimerStyle(node,progress){
+    const progressValue=progress.fraction.toFixed(4);
+    const degreesValue=`${progress.degrees.toFixed(2)}deg`;
+    const previous=timerStyleCache.get(node);
+    if(previous?.progress===progressValue&&previous?.degrees===degreesValue)return;
+    timerStyleCache.set(node,{progress:progressValue,degrees:degreesValue});
+    node.style.setProperty('--timer-progress',progressValue);
+    node.style.setProperty('--timer-degrees',degreesValue);
+  }
+  /** Paint countdown rings/hands/% complete on every duration chip and the selected Interval clock. */
+  function renderDurationTimers(selected=null){
+    const now=model.feedMode==='demo'?model.now:Math.max(Number(model.now)||0,Date.now());
+    document.querySelectorAll('[data-detail-duration]').forEach(button=>{
+      const mins=Number(button.dataset.detailDuration);
+      if(!model.isPlayDuration(mins))return;
+      const progress=model.intervalProgress(mins,now);
+      const percent=timerPercentLabel(progress);
+      const remaining=progress.status==='open'?model.formatTimerShort(progress.remainingMs):progress.status==='settled'?'Done':'Soon';
+      const label=progress.status==='open'
+        ?`${model.durationPhrase(mins)} play · ${percent} complete · ${model.formatRemaining(progress.remainingMs)} remaining`
+        :progress.status==='settled'
+          ?`${model.durationPhrase(mins)} play · 100% complete`
+          :`${model.durationPhrase(mins)} play · waiting to open`;
+      setTimerStyle(button,progress);
+      set(button.dataset,'timerStatus',progress.status);
+      attribute(button,'title',label);
+      attribute(button,'aria-label',label);
+      if(typeof button.querySelector==='function'){
+        const percentNode=button.querySelector('[data-timer-percent]');
+        if(percentNode)set(percentNode,'textContent',percent);
+        const remainingNode=button.querySelector('[data-timer-remaining]');
+        if(remainingNode)set(remainingNode,'textContent',remaining);
+      }
+    });
+    const clock=$('play-interval-clock');
+    if(!clock)return;
+    const bounds=selected&&Number.isFinite(selected.startsAt)&&Number.isFinite(selected.endsAt)
+      ?{startsAt:selected.startsAt,endsAt:selected.endsAt}
+      :null;
+    const play=model.intervalProgress(minutes,now,bounds);
+    const playPercent=timerPercentLabel(play);
+    setTimerStyle(clock,play);
+    set(clock.dataset,'timerStatus',play.status);
+    const playPercentNode=typeof clock.querySelector==='function'?clock.querySelector('[data-play-timer-percent]'):null;
+    if(playPercentNode)set(playPercentNode,'textContent',playPercent);
+  }
   /** Select an interval without changing the active chart view; long plays stay Interval-only. */
   function selectInterval(nextMinutes,startsAt=null){
     if(!model.isPlayDuration(nextMinutes))return;
@@ -213,7 +266,14 @@
   }
   /** Update prices and plots without replacing controls on every live tick. */
   function render(force=false){
-    if(!visible||!Number.isFinite(model.displayHour)||!Number.isFinite(model.now))return;
+    if(!Number.isFinite(model.displayHour)||!Number.isFinite(model.now)){
+      renderDurationTimers();
+      return;
+    }
+    if(!visible){
+      renderDurationTimers();
+      return;
+    }
     const now=model.feedMode==='demo'?model.now:Math.max(model.now,Date.now());
     const anchor=selectedStart??(model.isHistorical?model.displayHour+3599999:now);
     const startsAt=Math.floor(anchor/(minutes*60000))*minutes*60000;
@@ -224,6 +284,7 @@
     if((historyRequest&&historyRequest.key!==key)||(tickRequest&&tickRequest.key!==key))cancelRangeLoads();
     ensureHistory(selected,candles);
     ensureFineTrail(selected);
+    renderDurationTimers(selected);
     const selectedSettlement=selected.status==='settled'?settlementBenchmarks(selected):null;
     if(selectedSettlement)selected={...selected,strike:selectedSettlement.strike,close:selectedSettlement.close};
     intervals=[selected];

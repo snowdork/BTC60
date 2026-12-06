@@ -46,7 +46,7 @@ test('recentPredictionTrend keeps the latest six settled contest results',()=>{
 });
 
 test('long interval ids are day-relative and formatRemaining is shared',()=>{
- const {adjacentMarkets,formatRemaining,formatCountdown,formatCredits,formatPlayBadge,fineTrailStep,aggregateTradeTrail,isPlayDuration,isLongPlay,durationPhrase,durationValueLabel,PLAY_DURATIONS,LONG_MARKET_DURATIONS}=require('../../src/frontend/market-model.js');
+ const {adjacentMarkets,formatRemaining,formatCountdown,formatCredits,formatPlayBadge,stakePresets,DEFAULT_STAKE_PRESETS,fineTrailStep,aggregateTradeTrail,isPlayDuration,isLongPlay,durationPhrase,durationValueLabel,PLAY_DURATIONS,LONG_MARKET_DURATIONS}=require('../../src/frontend/market-model.js');
  assert.deepEqual(LONG_MARKET_DURATIONS,[240,720,1440]);
  assert.deepEqual(PLAY_DURATIONS,[60,15,30,5,240,720,1440]);
  assert.equal(formatRemaining(125000),'2m 05s');
@@ -63,6 +63,28 @@ test('long interval ids are day-relative and formatRemaining is shared',()=>{
  assert.equal(isLongPlay(60),false);
  assert.equal(durationPhrase(720),'12-hour');
  assert.equal(durationValueLabel(1440),'24');
+ const {intervalProgress,formatTimerShort}=require('../../src/frontend/market-model.js');
+ const openAt=Date.UTC(2026,10,2,17,22,30);
+ assert.equal(formatTimerShort(270000),'4:30');
+ assert.equal(formatTimerShort(3720000),'1h 2m');
+ assert.equal(intervalProgress(15,openAt).status,'open');
+ assert.equal(intervalProgress(15,openAt).startsAt,Date.UTC(2026,10,2,17,15));
+ assert.equal(intervalProgress(15,openAt).endsAt,Date.UTC(2026,10,2,17,30));
+ assert.ok(Math.abs(intervalProgress(15,openAt).fraction-0.5)<1e-9);
+ assert.equal(Math.round(intervalProgress(15,openAt).degrees),180);
+ assert.equal(`${Math.round(intervalProgress(15,openAt).fraction*100)}%`,'50%');
+ assert.equal(intervalProgress(5,Date.UTC(2026,10,2,17,29,59)).status,'open');
+ assert.equal(intervalProgress(5,Date.UTC(2026,10,2,17,25),{startsAt:Date.UTC(2026,10,2,17,20),endsAt:Date.UTC(2026,10,2,17,25)}).status,'settled');
+ assert.equal(intervalProgress(5,Date.UTC(2026,10,2,17,25),{startsAt:Date.UTC(2026,10,2,17,20),endsAt:Date.UTC(2026,10,2,17,25)}).fraction,1);
+ assert.deepEqual(DEFAULT_STAKE_PRESETS,[10,100,1000,10000]);
+ assert.deepEqual(stakePresets(20000),[10,100,1000,10000],'balances over 10k keep the default ladder');
+ assert.deepEqual(stakePresets(10000),[10,100,1000,10000]);
+ assert.deepEqual(stakePresets(5000),[5,50,500,5000]);
+ assert.deepEqual(stakePresets(2500),[2,25,250,2500]);
+ assert.deepEqual(stakePresets(999),[1,9,99,999]);
+ assert.deepEqual(stakePresets(100),[1,10,100]);
+ assert.deepEqual(stakePresets(3),[1,3]);
+ assert.deepEqual(stakePresets(0),[]);
  assert.equal(fineTrailStep(5),5000);
  assert.equal(fineTrailStep(15),5000);
  assert.equal(fineTrailStep(30),10000);

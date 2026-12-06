@@ -7,7 +7,7 @@
   const elements=new Map();
   const /** Find an interface element by its stable DOM identifier. */ $=id=>{if(!elements.has(id))elements.set(id,document.getElementById(id));return elements.get(id);};
   const sideButtons=[...document.querySelectorAll('[data-side]')];
-  const stakeButtons=[...document.querySelectorAll('[data-stake]')];
+  const stakePresets=document.querySelector('.stake-presets');
   const marketElements=new Map();
   const /** Format an instrument price with the active or supplied instrument precision. */ price=value=>window.PredictCoins.formatPrice(value,window.PredictModel.coin.symbol);
   const currency=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -33,6 +33,24 @@
     const wallet=account.contestWallet;
     const bonus=account.user&&wallet?.hourBonusPending?Number(wallet.hourBonusCredits)||0:0;
     return Math.max(0,balance()+bonus);
+  }
+  /** Rebuild numeric stake chips from the spendable balance; keep MAX as the full-balance shortcut. */
+  function syncStakePresets(available,open){
+    if(!stakePresets)return;
+    const amounts=window.PredictModel.stakePresets(available);
+    const maxButton=stakePresets.querySelector('[data-stake="max"]');
+    stakePresets.querySelectorAll('[data-stake]:not([data-stake="max"])').forEach(button=>button.remove());
+    const fragment=document.createDocumentFragment();
+    for(const amount of amounts){
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.stake=String(amount);
+      button.textContent=String(amount);
+      button.disabled=!open;
+      fragment.append(button);
+    }
+    stakePresets.insertBefore(fragment,maxButton||null);
+    if(maxButton)maxButton.disabled=!open;
   }
   /** Show a transient accessible status message to the user. */ function notify(message) {
     $('notification').textContent=message;$('notification').classList.add('visible');
@@ -328,8 +346,18 @@
     $('ticket-time').textContent=`${market.start} – ${market.end} UTC`;
     $('ticket-question').textContent=open?`${window.PredictModel.coin.name} up or down?`:window.PredictModel.coin.name;
     sideButtons.forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.side===side));button.disabled=!open;});
-    $('stake').disabled=!open;$('stake').max=budgetAvailable().toFixed(2);
-    stakeButtons.forEach(button=>{button.disabled=!open;const amount=button.dataset.stake==='max'?budgetAvailable():Number(button.dataset.stake);button.classList.toggle('selected',Number($('stake').value)===amount);button.setAttribute('aria-pressed',String(Number($('stake').value)===amount));});
+    const available=budgetAvailable();
+    $('stake').disabled=!open;$('stake').max=available.toFixed(2);
+    const stakeValue=Number($('stake').value);
+    if(Number.isFinite(stakeValue)&&stakeValue>available)$('stake').value=available>0?available.toFixed(2):'';
+    syncStakePresets(available,open);
+    stakePresets?.querySelectorAll('[data-stake]').forEach(button=>{
+      button.disabled=!open;
+      const amount=button.dataset.stake==='max'?available:Number(button.dataset.stake);
+      const selected=Number($('stake').value)===amount;
+      button.classList.toggle('selected',selected);
+      button.setAttribute('aria-pressed',String(selected));
+    });
     const q=currentQuote();
     $('submit-prediction').classList.toggle('bear',side==='down');
     $('submit-prediction').classList.toggle('pick-direction',side===null);
@@ -389,7 +417,12 @@
     directionHintTimer=setTimeout(()=>sideButtons.forEach(button=>button.classList.remove('direction-hint')),1100);
   }
   sideButtons.forEach(button=>button.addEventListener('click',()=>{side=button.dataset.side;sideButtons.forEach(item=>item.classList.remove('direction-hint'));renderTicket();}));
-  stakeButtons.forEach(button=>button.addEventListener('click',()=>{$('stake').value=button.dataset.stake==='max'?budgetAvailable().toFixed(2):button.dataset.stake;renderTicket();}));
+  stakePresets?.addEventListener('click',event=>{
+    const button=event.target.closest('[data-stake]');
+    if(!button||button.disabled)return;
+    $('stake').value=button.dataset.stake==='max'?budgetAvailable().toFixed(2):button.dataset.stake;
+    renderTicket();
+  });
   $('stake').addEventListener('input',renderTicket);
   ['rules-open','rules-inline'].forEach(id=>$(id).addEventListener('click',()=>{
     document.querySelector('details.terminal-menu')?.removeAttribute('open');

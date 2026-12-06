@@ -79,6 +79,41 @@
     const amount=Number(value)||0;
     return `${amount>0?'+':amount<0?'−':''}${absolute}`;
   }
+  /** Progress through a duration window for countdown clocks (0–1 elapsed, degrees from 12 o'clock). */
+  function intervalProgress(minutes,now=Date.now(),bounds=null){
+    const durationMs=Number(minutes)*MINUTE_MS;
+    const startsAt=Number.isFinite(bounds?.startsAt)?bounds.startsAt:Math.floor(now/durationMs)*durationMs;
+    const endsAt=Number.isFinite(bounds?.endsAt)?bounds.endsAt:startsAt+durationMs;
+    if(!Number.isFinite(durationMs)||durationMs<=0||!Number.isFinite(now)||!Number.isFinite(startsAt)||!Number.isFinite(endsAt)||endsAt<=startsAt){
+      return {fraction:0,degrees:0,status:'queued',startsAt:NaN,endsAt:NaN,remainingMs:0};
+    }
+    if(now<startsAt)return {fraction:0,degrees:0,status:'queued',startsAt,endsAt,remainingMs:endsAt-startsAt};
+    if(now>=endsAt)return {fraction:1,degrees:360,status:'settled',startsAt,endsAt,remainingMs:0};
+    const fraction=(now-startsAt)/(endsAt-startsAt);
+    return {fraction,degrees:fraction*360,status:'open',startsAt,endsAt,remainingMs:endsAt-now};
+  }
+  /** Compact chip countdown (`4:30`, `1h 12m`) for duration timer faces. */
+  function formatTimerShort(ms){
+    const total=Math.max(0,Math.floor(ms/1000));
+    if(total>=3600){
+      const hours=Math.floor(total/3600),minutes=Math.floor((total%3600)/60);
+      return minutes?`${hours}h ${minutes}m`:`${hours}h`;
+    }
+    return `${Math.floor(total/60)}:${String(total%60).padStart(2,'0')}`;
+  }
+  const DEFAULT_STAKE_PRESETS=[10,100,1000,10000];
+  /** Ticket stake chips: default ladder above 10k, otherwise scale down to the spendable balance. */
+  function stakePresets(available){
+    const budget=Math.floor(Math.max(0,Number(available)||0));
+    if(budget>10000)return DEFAULT_STAKE_PRESETS.slice();
+    if(budget<1)return [];
+    const scale=budget/10000;
+    const values=DEFAULT_STAKE_PRESETS.map((value,index)=>{
+      if(index===DEFAULT_STAKE_PRESETS.length-1)return budget;
+      return Math.max(1,Math.floor(value*scale));
+    });
+    return [...new Set(values)].filter(value=>value>=1&&value<=budget).sort((a,b)=>a-b);
+  }
   /** Build the latest settled contest results for the HUD win/loss trend strip. */
   function recentPredictionTrend(predictions,{limit=6}={}){
     return (Array.isArray(predictions)?predictions:[])
@@ -283,7 +318,7 @@
     return {strike:Number.isFinite(market.strike)?market.strike:null,close:Number.isFinite(market.close)?market.close:null};
   }
   const model={markets,quote,outcome,estimateChances,minuteVolatility,normalCDF,calibratedProbability,dataStatus,configure,adjacentMarkets,minutePlot,settlementBenchmarks,
-    formatRemaining,formatCountdown,formatCredits,formatPlayBadge,fineTrailStep,aggregateTradeTrail,recentPredictionTrend,isPlayDuration,isLongPlay,durationValueLabel,durationUnitLabel,durationPhrase,
+    formatRemaining,formatCountdown,formatCredits,formatPlayBadge,formatTimerShort,intervalProgress,stakePresets,DEFAULT_STAKE_PRESETS,fineTrailStep,aggregateTradeTrail,recentPredictionTrend,isPlayDuration,isLongPlay,durationValueLabel,durationUnitLabel,durationPhrase,
     BETTING_CUTOFF_MS,DEFAULT_MAX_PRICE_AGE_MS,MAX_FUTURE_QUOTE_SKEW_MS,MINUTE_MS,HOUR_MS,DAY_MS,MARKET_DURATIONS,LONG_MARKET_DURATIONS,PLAY_DURATIONS,
     quoteReady:false,initialBalance:10000,spot:67528.50,coin:typeof window!=='undefined'?window.PredictCoins.available[0]:null};
   if (typeof module !== 'undefined' && module.exports) module.exports=model;

@@ -9,9 +9,19 @@ test('splash shows the trademark, sky coins, and short plus long intervals', asy
   await expect(page.locator('.welcome-sky-coins .sky-spark')).toHaveCount(15);
   await expect(page.locator('.welcome-sky-coins .dot-up').first()).toBeAttached();
   await expect(page.locator('.welcome-sky-coins .dot-down').first()).toBeAttached();
-  for (const minutes of [5, 15, 30, 60, 240, 720, 1440]) {
-    await expect(page.locator(`.metal-durations li[data-mins="${minutes}"]`)).toBeVisible();
-    await expect(page.locator(`.metal-durations li[data-mins="${minutes}"] .interval-spark`)).toBeVisible();
+  for (const minutes of [5, 15, 30, 60]) {
+    const chip = page.locator(`.metal-durations li[data-mins="${minutes}"]`);
+    await expect(chip).toBeVisible();
+    await expect(chip.locator('.metal-duration-unit')).toHaveText('M');
+    await expect(chip.locator('.metal-duration-label')).toHaveText('Minutes');
+    await expect(chip.locator('.interval-spark')).toBeVisible();
+  }
+  for (const minutes of [240, 720, 1440]) {
+    const chip = page.locator(`.metal-durations li[data-mins="${minutes}"]`);
+    await expect(chip).toBeVisible();
+    await expect(chip.locator('.metal-duration-unit')).toHaveText('H');
+    await expect(chip.locator('.metal-duration-label')).toHaveText('Hours');
+    await expect(chip.locator('.interval-spark')).toBeVisible();
   }
   await expect(page.locator('.metal-durations .dot-up').first()).toBeVisible();
   await expect(page.locator('.metal-durations .dot-down').first()).toBeVisible();
