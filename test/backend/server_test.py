@@ -656,9 +656,12 @@ class AccountsTest(unittest.TestCase):
 
     def test_database_coin_catalog(self):
         with server.connect() as conn:
-            self.assertEqual(conn.execute('SELECT count(*) FROM coins WHERE enabled=1 AND category="crypto"').fetchone()[0], 15)
-            self.assertEqual(conn.execute("SELECT enabled FROM coins WHERE symbol='TRUMP'").fetchone()[0], 1)
-            self.assertEqual(conn.execute("SELECT enabled FROM coins WHERE symbol='WLFI'").fetchone()[0], 1)
+            self.assertEqual(conn.execute('SELECT count(*) FROM coins WHERE enabled=1 AND category="crypto"').fetchone()[0], 14)
+            self.assertEqual(conn.execute("SELECT enabled FROM coins WHERE symbol='SHIB'").fetchone()[0], 1)
+            trump = conn.execute("SELECT enabled FROM coins WHERE symbol='TRUMP'").fetchone()
+            self.assertTrue(trump is None or trump[0] == 0)
+            wlfi = conn.execute("SELECT enabled FROM coins WHERE symbol='WLFI'").fetchone()
+            self.assertTrue(wlfi is None or wlfi[0] == 0)
             with self.assertRaises(sqlite3.IntegrityError):
                 conn.execute("INSERT INTO coins(symbol,name,product,precision,demo_base,icon,enabled,sort_order,category) VALUES('EXTRA','Extra','EXTRA-USD',4,1.5,'',1,99,'crypto')")
             conn.execute("UPDATE coins SET enabled=0 WHERE symbol='AVAX'")

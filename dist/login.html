@@ -48,14 +48,14 @@
         <p id="auth-error" class="form-error" role="alert"></p>
         <button class="primary-link" type="submit">Log in →</button>
       </form>
-      <!-- Google Sign-In -->
-      <div class="google-signin" data-google-onboarding="login">
+      <section class="google-onboarding" data-google-onboarding="login" aria-label="Google sign in">
+        <h2>Sign in with Google</h2>
+        <p>Use your verified Google account. No password needed.</p>
         <div id="g_id_onload" data-client_id="572697973282-e17b6uqatr36toqi48sohg6vigkarvai.apps.googleusercontent.com" data-callback="handleGoogleOnboarding" data-auto_prompt="false"></div>
-        <div class="g_id_signin" data-type="standard" data-theme="outline" data-size="large" data-text="sign_in_with"></div>
-      </div>
-      <p id="google-onboarding-status" role="status"></p>
-      <script src="google-onboarding.js"></script>
-      <script src="https://accounts.google.com/gsi/client" async defer></script>
+        <div class="g_id_signin" data-type="standard" data-theme="outline" data-size="large" data-text="continue_with" data-logo_alignment="left" data-width="400"></div>
+        <p id="google-onboarding-status" role="status"></p>
+        <p id="google-onboarding-error" class="form-error" role="alert"></p>
+      </section>
       <p class="auth-switch">
         <button type="submit" form="auth-form" class="account-link" data-next="password.html">Change password</button>
         <br>
@@ -69,6 +69,8 @@
       </p>
     </main>
     <script src="auth.js"></script>
+    <script src="google-onboarding.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script defer src="community.js"></script>
   </body>
 </html>

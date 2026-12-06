@@ -54,7 +54,7 @@ test('single play aligns chart, coin and red timer to the selected interval',()=
  assert.equal(h.get('play-countdown').textContent,'Ends in 4m 30s');
  assert.equal(h.get('play-cursor').hidden,false);
  assert.equal(h.get('play-cursor').style.left,'70%');
- h.get('detail-cards').listeners.click({target:{closest:()=>({dataset:{detailPredict:'0'}})}});
+ h.get('market-detail').listeners.click({target:{closest:()=>({dataset:{detailPredict:'0'}})}});
  assert.equal(h.dispatched.at(-1).detail.id,'15-1');
 });
 
@@ -93,16 +93,21 @@ test('interval chart reconnects observed prices when returning to a play',()=>{
  assert.equal(h.model.secondPoints.length,3);
 });
 
-test('segment odds follow estimates and hide when data becomes unavailable',()=>{
+test('segment odds follow estimates and stay clickable while disconnect blocks ticket submit',()=>{
  const h=detailHarness();
  h.model.estimateChances=()=>({up:61,down:39});h.events.get('btc-chances-update')();
  assert.equal(h.field(0,'up-chance').textContent,'61');
  assert.equal(h.field(0,'down-chance').textContent,'39');
+ assert.equal(h.field(0,'chances').hidden,false);
  h.model.estimateChances=()=>({up:34,down:66});h.events.get('btc-chances-update')();
  assert.equal(h.field(0,'up-chance').textContent,'34');
  assert.equal(h.field(0,'down-chance').textContent,'66');
  h.model.feedConnection='disconnected';h.events.get('btc-chances-update')();
- assert.equal(h.field(0,'chances').hidden,true);
+ assert.equal(h.field(0,'chances').hidden,false,'odds stay on-screen so fans can still read the interval');
+ assert.equal(h.field(0,'up-chance').disabled,false,'ticket still opens so the dialog can explain the block');
+ assert.equal(h.field(0,'down-chance').disabled,false);
+ assert.equal(h.field(0,'action').disabled,false);
+ assert.match(h.field(0,'action').attrs.title||'',/Price feed disconnected|Waiting for live price/);
 });
 
 test('single-click interval selections keep the chosen view; Hour clears selection until the user chooses again',()=>{
@@ -151,7 +156,7 @@ test('double-clicking a card moves between Hour and its exact interval',()=>{
  assert.equal(h.get('hour-overview').hidden,true);
  assert.equal(h.get('show-detail').attrs['aria-pressed'],'true');
  assert.equal(h.get('play-timeframe').textContent,'17:00 – 17:15 UTC');
- h.get('detail-cards').listeners.dblclick({target:{closest:selector=>selector==='[data-detail-index]'?{dataset:{detailIndex:'0'}}:null}});
+ h.get('market-detail').listeners.dblclick({target:{closest:selector=>selector==='[data-detail-index]'?{dataset:{detailIndex:'0'}}:null}});
  assert.equal(h.get('hour-overview').hidden,false);
  assert.equal(h.get('show-overview').attrs['aria-pressed'],'true');
  assert(h.durations.every(button=>button.attrs['aria-pressed']==='false'));
@@ -160,9 +165,9 @@ test('double-clicking a card moves between Hour and its exact interval',()=>{
 test('double-click shortcuts ignore card action buttons and non-card areas',()=>{
  const h=detailHarness();
  const action={target:{closest:()=>({})}};
- h.get('detail-cards').listeners.dblclick(action);
+ h.get('market-detail').listeners.dblclick(action);
  assert.equal(h.get('hour-overview').hidden,true);
- h.get('detail-cards').listeners.dblclick({target:{closest:()=>null}});
+ h.get('market-detail').listeners.dblclick({target:{closest:()=>null}});
  assert.equal(h.get('hour-overview').hidden,true);
  h.click('show-overview');
  h.get('market-grid').listeners.dblclick(action);
@@ -174,7 +179,7 @@ test('double-click shortcuts ignore card action buttons and non-card areas',()=>
 test('double-clicking a browsed past interval requests its containing UTC hour',()=>{
  const h=detailHarness();
  h.click('play-previous');h.click('play-previous');
- h.get('detail-cards').listeners.dblclick({target:{closest:selector=>selector==='[data-detail-index]'?{dataset:{detailIndex:'0'}}:null}});
+ h.get('market-detail').listeners.dblclick({target:{closest:selector=>selector==='[data-detail-index]'?{dataset:{detailIndex:'0'}}:null}});
  assert.equal(h.get('hour-overview').hidden,false);
  const navigation=h.dispatched.find(event=>event.type==='market-hour-select');
  assert.equal(navigation.detail.hour,h.model.displayHour-3600000);
@@ -278,7 +283,7 @@ test('the graph never retracts when quotes arrive between timer ticks or the con
  }
  h.model.feedConnection='disconnected';h.events.get('btc-chances-update')();
  assert.equal(Number(h.get('play-tip').attrs.cx),previousX,'a transport reconnect must retain the fresh provisional endpoint');
- assert.equal(h.field(0,'action').disabled,true,'connection readiness still gates orders');
+ assert.equal(h.field(0,'action').disabled,false,'ticket stays openable; submit remains readiness-gated in the dialog');
 });
 
 test('arrows move one duration and live restores automatic following',()=>{
@@ -427,15 +432,45 @@ test('short Interval selections load a 5s/10s trade trail; long plays stay on mi
  assert.equal(thirty.signal.aborted,true,'leaving a short play cancels its in-flight trail request');
 });
 
-test('stale prices and cutoff cannot place predictions',()=>{
+test('stale prices keep the ticket openable; cutoff locks Up/Down/Predict',()=>{
  const h=detailHarness();
  h.model.feedConnection='disconnected';h.events.get('btc-chances-update')();
  assert.equal(h.field(0,'price').textContent,'—');
- assert.equal(h.field(0,'action').disabled,true);
+ assert.equal(h.field(0,'action').disabled,false,'disconnect explains itself inside the ticket');
  h.model.feedConnection='connected';h.model.now=h.model.displayHour+1795000;h.model.priceUpdatedAt=h.model.now;
  h.events.get('btc-chances-update')();
  assert.equal(h.field(0,'action').disabled,true);
+ assert.equal(h.get('market-detail').dataset.urgency,'locked');
  assert.match(h.get('play-countdown').textContent,/Betting closed/);
+});
+
+test('interval HUD shows live distance from the opening benchmark',()=>{
+ const h=detailHarness();
+ assert.equal(h.get('play-vs-benchmark').hidden,false);
+ assert.match(h.get('play-vs-benchmark').textContent,/\+/);
+ assert.equal(h.get('play-vs-benchmark').dataset.direction,'up');
+ h.model.spot=99;h.model.priceUpdatedAt=h.model.now;h.events.get('btc-chances-update')();
+ assert.equal(h.get('play-vs-benchmark').dataset.direction,'down');
+ assert.match(h.get('play-vs-benchmark').textContent,/−/);
+});
+
+test('closing urgency marks the final 30 seconds before the hard lock',()=>{
+ const h=detailHarness();
+ h.model.now=h.model.displayHour+1775000;h.model.priceUpdatedAt=h.model.now;
+ h.events.get('btc-chances-update')();
+ assert.equal(h.get('market-detail').dataset.urgency,'closing');
+ assert.equal(h.field(0,'action').disabled,false);
+ assert.match(h.field(0,'action').attrs.title||'',/Closing soon/);
+});
+
+test('your open bet stamps the Interval HUD and chart edge',()=>{
+ const start=Date.UTC(2026,10,2,17,15)/1000;
+ const predictions=[{id:'hud-bet',mode:'contest',coin:'BTC',market_id:'15-1',starts_at:start,ends_at:start+900,side:'up',cost_cents:2500,cents:55,settled_at:null}];
+ const h=detailHarness({predictions});
+ assert.equal(h.get('play-your-bet').hidden,false);
+ assert.match(h.get('play-your-bet').textContent,/Your bet · ↑ Up · 25\.00 credits @ 55%/);
+ assert.equal(h.get('play-your-bet').dataset.direction,'up');
+ assert.equal(h.get('play-chart-frame').dataset.yourSide,'up');
 });
 
 test('duration changes return to the current play and coin switches refresh identity',()=>{
@@ -490,7 +525,7 @@ test('detail direction shortcuts carry the chosen side and disable at the cutoff
  for(const side of ['up','down']){
   const button=h.field(0,side+'-chance');
   assert.equal(button.disabled,false);
-  h.get('detail-cards').listeners.click({target:{closest:()=>({dataset:{detailPredict:'0',predictSide:side},disabled:button.disabled})}});
+  h.get('market-detail').listeners.click({target:{closest:()=>({dataset:{detailPredict:'0',predictSide:side},disabled:button.disabled})}});
   assert.equal(h.dispatched.at(-1).detail.side,side);
   assert.equal(h.dispatched.at(-1).detail.id,'15-1');
  }
@@ -499,6 +534,6 @@ test('detail direction shortcuts carry the chosen side and disable at the cutoff
  assert.equal(h.field(0,'up-chance').disabled,true);
  assert.equal(h.field(0,'down-chance').disabled,true);
  const count=h.dispatched.length;
- h.get('detail-cards').listeners.click({target:{closest:()=>({dataset:{detailPredict:'0',predictSide:'up'},disabled:true})}});
+ h.get('market-detail').listeners.click({target:{closest:()=>({dataset:{detailPredict:'0',predictSide:'up'},disabled:true})}});
  assert.equal(h.dispatched.length,count);
 });

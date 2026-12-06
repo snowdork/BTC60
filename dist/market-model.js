@@ -198,8 +198,8 @@
     if(age===null||!Number.isFinite(model.spot)||model.spot<=0)return {ready:false,reason:'Waiting for live price',age};
     if(now-model.priceUpdatedAt>(model.coin?.maxPriceAgeMs||DEFAULT_MAX_PRICE_AGE_MS)||model.priceUpdatedAt>now+MAX_FUTURE_QUOTE_SKEW_MS)return {ready:false,reason:'Price feed stale',age};
     if(model.historyStatus==='error')return {ready:false,reason:'Benchmark history unavailable',age};
-    if(model.pricingHistoryStatus==='error')return {ready:false,reason:'Odds history unavailable · reconnect',age};
-    if(model.pricingHistoryStatus==='loading')return {ready:false,reason:'Loading odds history',age};
+    // Pricing-history backfill improves odds calibration but must not block Up/Down once chart benchmarks are ready.
+    if(model.historyStatus==='loading')return {ready:false,reason:'Loading benchmark history',age};
     if(!Number.isFinite(market.strike)||market.strike<=0)return {ready:false,reason:'Opening benchmark unavailable',age};
     if(!model.quoteReady||!Number.isInteger(market.up))return {ready:false,reason:'Purchase quote unavailable',age};
     // Reject invalid order state before any monetary arithmetic.

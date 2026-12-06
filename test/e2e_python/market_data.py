@@ -10,8 +10,9 @@ from playwright.sync_api import Page, Route, WebSocketRoute, expect
 
 NOW = datetime(2026, 11, 15, 12, 17, 30, tzinfo=timezone.utc)
 PRICES = {
-    'BTC': 67_500, 'ETH': 3_500, 'SOL': 150, 'XRP': 1.25, 'DOGE': .2,
-    'ADA': .5, 'LTC': 80, 'LINK': 15, 'AVAX': 25, 'SUI': 2,
+    'BTC': 67_500, 'ETH': 3_500, 'SOL': 150, 'XRP': 1.25, 'BNB': 460, 'DOGE': .2,
+    'ADA': .5, 'LTC': 80, 'LINK': 15, 'AVAX': 25, 'SUI': 2, 'UNI': 4, 'PEPE': 3.5e-6,
+    'SHIB': 1.2e-5,
 }
 
 

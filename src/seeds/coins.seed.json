@@ -130,23 +130,13 @@
     "sortOrder": 12
   },
   {
-    "symbol": "TRUMP",
-    "name": "OFFICIAL TRUMP",
-    "product": "TRUMP-USD",
-    "precision": 4,
-    "demoBase": 0.75,
-    "icon": "assets/coins/trump.svg",
+    "symbol": "SHIB",
+    "name": "Shiba Inu",
+    "product": "SHIB-USD",
+    "precision": 10,
+    "demoBase": 0.000012,
+    "icon": "assets/coins/shib.svg",
     "enabled": true,
     "sortOrder": 13
-  },
-  {
-    "symbol": "WLFI",
-    "name": "World Liberty Financial",
-    "product": "WLFI-USD",
-    "precision": 6,
-    "demoBase": 0.15,
-    "icon": "assets/coins/wlfi.svg",
-    "enabled": true,
-    "sortOrder": 14
   }
 ]

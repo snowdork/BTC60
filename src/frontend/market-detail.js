@@ -12,6 +12,7 @@
   const /** Format an available instrument price or a missing-data placeholder. */ price=value=>Number.isFinite(value)?window.PredictCoins.formatPrice(value,model.coin.symbol):'—';
   const creditFormatter=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const movementFormatter=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:4});
+  const CLOSING_URGENCY_MS=30000;
   let minutes=15,visible=true,durationSelected=true,lastSignature='',intervals=[],selectedStart=null;
   const historyCache=new Map();
   let sourceCandles=null,extraCandles=null,mergedCandles=[];
@@ -85,6 +86,36 @@
       tag.title='Saved bet amount and execution percentage';
       return tag;
     }));
+  }
+  /** Signed dollar and percent distance from the opening settlement benchmark. */
+  function vsBenchmark(strike,current){
+    const movement=window.PredictSegmentCard.priceMovement(strike,current);
+    if(!movement||!Number.isFinite(strike)||!Number.isFinite(current))return null;
+    const delta=current-strike;
+    const money=`${delta>=0?'+':'−'}${price(Math.abs(delta))}`;
+    const percent=`${movement.percent>=0?'+':'−'}${movementFormatter.format(Math.abs(movement.percent))}%`;
+    return {text:`${money} · ${percent}`,direction:movement.direction,label:`Live price ${money} (${percent}) versus starting benchmark`};
+  }
+  /** Compact HUD copy for the player's open bets on this exact interval. */
+  function yourBetSummary(selected){
+    const pending=predictionsFor(selected).filter(p=>p.settled_at==null);
+    if(!pending.length)return null;
+    const sides=new Set(pending.map(p=>p.side));
+    const total=pending.reduce((sum,p)=>sum+(Number.isFinite(p.cost_cents)?p.cost_cents:0),0)/100;
+    const sideLabel=sides.size===1?(pending[0].side==='up'?'↑ Up':'↓ Down'):'Mixed';
+    const direction=sides.size===1?pending[0].side:'mixed';
+    const stake=creditFormatter.format(total);
+    const fill=pending.length===1&&Number.isFinite(pending[0].cents)?` @ ${pending[0].cents}%`:'';
+    const count=pending.length===1?'':` · ${pending.length} bets`;
+    return {text:`Your bet · ${sideLabel} · ${stake} credits${fill}${count}`,direction,title:`You have ${pending.length} open prediction${pending.length===1?'':'s'} on this interval`};
+  }
+  /** Closing urgency for the live interval: amber in the last 30s, locked in the final 5s. */
+  function intervalUrgency(selected,now){
+    if(selected.status!=='open'||!Number.isFinite(selected.endsAt))return '';
+    const remaining=selected.endsAt-now;
+    if(remaining<=model.BETTING_CUTOFF_MS)return 'locked';
+    if(remaining<=CLOSING_URGENCY_MS)return 'closing';
+    return '';
   }
   const /** Identify history by instrument and absolute interval, including across day boundaries. */ historyKey=m=>`${model.coin.symbol}:${model.coin.product}:${m.startsAt}:${m.endsAt}`;
   /** Cancel superseded candle requests without allowing late responses to redraw another play. */
@@ -203,22 +234,22 @@
     attribute($('show-overview'),'title',longLocked?'Long plays stay on Interval view':'Full hour view');
   }
   const timerStyleCache=new WeakMap();
-  /** Percent-complete copy for the filled splash inside each interval timer. */
+  /** Percent-complete copy for accessible timer labels (not shown on the dial face). */
   function timerPercentLabel(progress){
     const percent=Math.max(0,Math.min(100,Math.round((Number(progress?.fraction)||0)*100)));
     return `${percent}%`;
   }
-  /** Apply ring/hand CSS vars only when the visible timer geometry changes. */
+  /** Apply each dial's own completed arc and progress hand from that interval's remaining window. */
   function setTimerStyle(node,progress){
-    const progressValue=progress.fraction.toFixed(4);
-    const degreesValue=`${progress.degrees.toFixed(2)}deg`;
+    const progressValue=Number(progress?.fraction||0).toFixed(4);
+    const degreesValue=`${Number(progress?.degrees||0).toFixed(2)}deg`;
     const previous=timerStyleCache.get(node);
     if(previous?.progress===progressValue&&previous?.degrees===degreesValue)return;
     timerStyleCache.set(node,{progress:progressValue,degrees:degreesValue});
     node.style.setProperty('--timer-progress',progressValue);
     node.style.setProperty('--timer-degrees',degreesValue);
   }
-  /** Paint countdown rings/hands/% complete on every duration chip and the selected Interval clock. */
+  /** Paint per-interval progress hands and completed highlights on every duration chip and selected clock. */
   function renderDurationTimers(selected=null){
     const now=model.feedMode==='demo'?model.now:Math.max(Number(model.now)||0,Date.now());
     document.querySelectorAll('[data-detail-duration]').forEach(button=>{
@@ -226,7 +257,6 @@
       if(!model.isPlayDuration(mins))return;
       const progress=model.intervalProgress(mins,now);
       const percent=timerPercentLabel(progress);
-      const remaining=progress.status==='open'?model.formatTimerShort(progress.remainingMs):progress.status==='settled'?'Done':'Soon';
       const label=progress.status==='open'
         ?`${model.durationPhrase(mins)} play · ${percent} complete · ${model.formatRemaining(progress.remainingMs)} remaining`
         :progress.status==='settled'
@@ -236,12 +266,6 @@
       set(button.dataset,'timerStatus',progress.status);
       attribute(button,'title',label);
       attribute(button,'aria-label',label);
-      if(typeof button.querySelector==='function'){
-        const percentNode=button.querySelector('[data-timer-percent]');
-        if(percentNode)set(percentNode,'textContent',percent);
-        const remainingNode=button.querySelector('[data-timer-remaining]');
-        if(remainingNode)set(remainingNode,'textContent',remaining);
-      }
     });
     const clock=$('play-interval-clock');
     if(!clock)return;
@@ -249,11 +273,8 @@
       ?{startsAt:selected.startsAt,endsAt:selected.endsAt}
       :null;
     const play=model.intervalProgress(minutes,now,bounds);
-    const playPercent=timerPercentLabel(play);
     setTimerStyle(clock,play);
     set(clock.dataset,'timerStatus',play.status);
-    const playPercentNode=typeof clock.querySelector==='function'?clock.querySelector('[data-play-timer-percent]'):null;
-    if(playPercentNode)set(playPercentNode,'textContent',playPercent);
   }
   /** Select an interval without changing the active chart view; long plays stay Interval-only. */
   function selectInterval(nextMinutes,startsAt=null){
@@ -312,8 +333,10 @@
     }
     const quoteFresh=model.feedMode==='demo'||(model.spotStatus==='ready'&&Number.isFinite(model.priceUpdatedAt)&&Date.now()-model.priceUpdatedAt<=(model.coin.maxPriceAgeMs||model.DEFAULT_MAX_PRICE_AGE_MS)&&model.priceUpdatedAt<=Date.now()+model.MAX_FUTURE_QUOTE_SKEW_MS&&!model.paused);
     const fresh=quoteFresh&&(model.feedMode==='demo'||model.feedConnection==='connected');
-    const ready=model.dataStatus(model,selected,Date.now(),{allowLocked:true}).ready;
-    const chance=selected.status==='open'&&(ready||model.feedMode==='demo')?model.estimateChances(selected,model.spot,now,model.volatility):null;
+    // Show live Up/Down odds whenever the open interval has enough price context; order readiness gates submit inside the ticket.
+    const chance=selected.status==='open'?model.estimateChances(selected,model.spot,now,model.volatility)
+      :selected.status==='queued'?{up:50,down:50,label:'BASELINE'}
+      :null;
     const timelineLive=!model.isHistorical&&quoteFresh?{t:model.priceUpdatedAt,price:model.spot}:null;
     const benchmarks=Number.isFinite(selected.strike)?{strike:selected.strike,close:completed?selected.close:null}:null;
     const trail=[...(cached?.ticks||[]),...(model.secondPoints||[])];
@@ -355,6 +378,9 @@
     const completedResult=completed?model.outcome(selected.strike,selected.close):null;
     set($('play-now-label'),'textContent',completed?'COMPLETED':state==='pending'?'PENDING':state==='live'?'LIVE · NOW':'UPCOMING');
     set($('play-now-label'),'className',completed?`badge ${completedResult==='up'?'green':'red'}`:state==='pending'?'badge neutral':'');
+    const wall=Date.now();
+    const urgency=intervalUrgency(selected,Math.max(now,wall));
+    set($('market-detail').dataset,'urgency',urgency);
     set($('play-live'),'hidden',selectedStart===null&&!model.isHistorical);
     set($('play-previous'),'disabled',selected.startsAt-minutes*60000-60000<Date.now()-30*86400000);
     set($('play-next'),'disabled',intervals[0].startsAt>now);
@@ -362,6 +388,14 @@
     set($('play-chart-empty'),'textContent',selected.status==='queued'?'Chart begins when this play opens':historyRequest?.key===key?'Loading selected interval…':cached?.error?'Minute history unavailable · retrying automatically':'No minute candles available for this interval');
     const times=`<span>${selected.start}</span><span>${selected.end}</span>`;
     if($('play-times').innerHTML!==times)$('play-times').innerHTML=times;
+    const yourBet=yourBetSummary(selected);
+    const yourBetNode=$('play-your-bet');
+    set(yourBetNode,'hidden',!yourBet);
+    set(yourBetNode,'textContent',yourBet?.text||'');
+    set(yourBetNode,'title',yourBet?.title||'');
+    set(yourBetNode.dataset,'direction',yourBet?.direction||'');
+    const chartFrame=$('play-chart-frame')||$('play-chart')?.parentElement;
+    if(chartFrame?.dataset)set(chartFrame.dataset,'yourSide',yourBet?.direction==='up'||yourBet?.direction==='down'?yourBet.direction:'');
     $('detail-cards').querySelectorAll('[data-detail-index]').forEach((card,index)=>{
       const m=intervals[index],/** Find an indexed field within one interval card. */ get=selector=>field(card,selector),queued=m.status==='queued',closed=m.status==='settled';
       const live=!model.isHistorical&&!closed&&!queued&&fresh?{t:model.priceUpdatedAt,price:model.spot}:null;
@@ -377,21 +411,35 @@
       set(get('price-label'),'textContent',closed?'Closing price':'Live price');set(get('price'),'textContent',closed?price(m.close):live?price(live.price):'—');
       const displayedPrice=closed?m.close:live?.price;
       set(get('price').dataset,'direction',Number.isFinite(displayedPrice)&&Number.isFinite(m.strike)?(displayedPrice>=m.strike?'up':'down'):'');
-      set(get('chances'),'hidden',!chance);
+      set(get('chances'),'hidden',closed);
       window.PredictSegmentCard.updateOdds(get('up-chance'),chance?.up,'Up');
       window.PredictSegmentCard.updateOdds(get('down-chance'),chance?.down,'Down');
       const movement=queued?null:window.PredictSegmentCard.priceMovement(m.strike,displayedPrice);
       const percent=movement?`${movement.percent<0?'−':'+'}${movementFormatter.format(Math.abs(movement.percent))}%`:'';
-      set(get('summary'),'hidden',!!chance);
+      const vs=queued||!Number.isFinite(displayedPrice)?null:vsBenchmark(m.strike,displayedPrice);
+      const vsNode=$('play-vs-benchmark');
+      set(vsNode,'hidden',!vs);
+      set(vsNode,'textContent',vs?.text||'');
+      set(vsNode,'title',vs?.label||'');
+      set(vsNode.dataset,'direction',vs?.direction||'');
+      set(get('summary'),'hidden',!!chance&&!closed);
       set(get('summary'),'textContent',queued?'Benchmark is set when this interval opens.':result?`${result==='up'?'↑ Up':'↓ Down'} wins`:closed?'Awaiting exact settlement candles':'Waiting for fresh price and benchmark data');
       set(get('movement'),'hidden',!movement);
       set(get('movement'),'textContent',movement?(result?percent:`${movement.direction==='up'?'↑ Up':'↓ Down'} ${percent}`):'');
       set(get('movement').dataset,'direction',movement?movement.direction:'');
       set(get('result').style,'color',result==='up'?'var(--green)':result==='down'?'var(--red)':'var(--muted)');
       const action=get('action');set(action,'hidden',false);
-      // Long Interval plays are off the Hour grid, so readiness alone gates Predict/odds.
-      set(action,'disabled',!closed&&!queued&&!model.dataStatus(model,m,Date.now()).ready);
-      for(const node of [get('up-chance'),get('down-chance')])set(node,'disabled',closed||queued||action.disabled);
+      // Open the prediction ticket on click; only the final cutoff blocks Up/Down/Predict.
+      // Feed/history/quote readiness still gates Review/Confirm inside the dialog.
+      const order=model.dataStatus(model,m,Date.now());
+      const locked=!closed&&!queued&&Number.isFinite(m.endsAt)&&wall>=m.endsAt-model.BETTING_CUTOFF_MS;
+      const urgencyHint=urgency==='locked'?'Betting closed · final 5 seconds':urgency==='closing'?'Closing soon · final 30 seconds':'';
+      set(action,'disabled',locked);
+      attribute(action,'title',closed||queued?'':urgencyHint||(order.ready?'Open prediction ticket':order.reason));
+      for(const node of [get('up-chance'),get('down-chance')]){
+        set(node,'disabled',closed||queued||locked);
+        attribute(node,'title',closed||queued||locked?(urgencyHint||''):urgencyHint||(order.ready?`Predict ${node.dataset.predictSide==='down'?'Down':'Up'}`:order.reason));
+      }
     });
     window.dispatchEvent(new CustomEvent('detail-market-active',{detail:{market:selected}}));
   }
@@ -405,7 +453,10 @@
     selectInterval(interval.minutes,interval.startsAt);
     showDetail(true);
   });
-  $('detail-cards').addEventListener('dblclick',event=>{
+  // Delegate from #market-detail: #detail-cards / .play-segment use display:contents,
+  // so listeners on those nodes are skipped in some browsers.
+  const detailRoot=$('market-detail');
+  detailRoot.addEventListener('dblclick',event=>{
     if(event.target.closest('button, a, input, select, textarea, [contenteditable]'))return;
     const card=event.target.closest('[data-detail-index]');
     const interval=card&&intervals[Number(card.dataset.detailIndex)];
@@ -419,7 +470,7 @@
   document.querySelectorAll('[data-detail-duration]').forEach(button=>button.addEventListener('click',()=>{
     selectInterval(Number(button.dataset.detailDuration));
   }));
-  $('detail-cards').addEventListener('click',event=>{
+  detailRoot.addEventListener('click',event=>{
     const button=event.target.closest('[data-detail-predict]');if(!button||button.disabled)return;
     const m=intervals[Number(button.dataset.detailPredict)];
     if(m)window.dispatchEvent(new CustomEvent('detail-predict',{detail:{id:m.id,startsAt:m.startsAt,market:m,side:button.dataset.predictSide}}));

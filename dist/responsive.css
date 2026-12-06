@@ -500,22 +500,24 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 .play-duration-picker .detail-durations{flex:1;max-width:480px}
 .play-duration-picker button{flex:1;font-size:18px;transition:background .15s}
 .play-duration-picker small{font-size:11px}
-[data-detail-duration="60"]{--duration-color:#a78bfa}
-[data-detail-duration="30"]{--duration-color:#60a5fa}
-[data-detail-duration="15"]{--duration-color:#e879f9}
-[data-detail-duration="5"]{--duration-color:#fbbf24}
-[data-detail-duration="240"]{--duration-color:#34d399}
-[data-detail-duration="720"]{--duration-color:#2dd4bf}
-[data-detail-duration="1440"]{--duration-color:#67e8f9}
+/* All interval dials stay light pastels — selected rings inherit these. */
+[data-detail-duration="60"]{--duration-color:#9eeaf5}
+[data-detail-duration="30"]{--duration-color:#f5b8e8}
+[data-detail-duration="15"]{--duration-color:#f5ebb2}
+[data-detail-duration="5"]{--duration-color:#c5b8f7}
+[data-detail-duration="240"]{--duration-color:#f5b4c4}
+[data-detail-duration="720"]{--duration-color:#b8e8c8}
+[data-detail-duration="1440"]{--duration-color:#b4c9f5}
 .detail-durations button{border-bottom:3px solid var(--duration-color)}
 .detail-durations button[aria-pressed="true"]{color:var(--duration-color);background:var(--raised)}
-#market-detail{--play-color:#e879f9}
-#market-detail[data-duration="60"]{--play-color:#a78bfa}
-#market-detail[data-duration="30"]{--play-color:#60a5fa}
-#market-detail[data-duration="5"]{--play-color:#fbbf24}
-#market-detail[data-duration="240"]{--play-color:#34d399}
-#market-detail[data-duration="720"]{--play-color:#2dd4bf}
-#market-detail[data-duration="1440"]{--play-color:#67e8f9}
+#market-detail{--play-color:#f5ebb2}
+#market-detail[data-duration="60"]{--play-color:#9eeaf5}
+#market-detail[data-duration="30"]{--play-color:#f5b8e8}
+#market-detail[data-duration="15"]{--play-color:#f5ebb2}
+#market-detail[data-duration="5"]{--play-color:#c5b8f7}
+#market-detail[data-duration="240"]{--play-color:#f5b4c4}
+#market-detail[data-duration="720"]{--play-color:#b8e8c8}
+#market-detail[data-duration="1440"]{--play-color:#b4c9f5}
 .play-timeline{padding:0;overflow:hidden;margin:18px 0 0;border-bottom:0;border-radius:12px 12px 0 0}
 .market-workspace{--price-chart-height:180px}
 .play-chart{height:var(--price-chart-height);position:relative}
@@ -683,10 +685,8 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 .play-controls .play-duration-picker{display:block;margin:0;padding-left:24px;border-left:1px solid var(--border)}
 .play-controls .detail-durations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:2px;padding:0;border:0;background:transparent;max-width:none;width:100%}
 .play-controls .detail-durations button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:88px;padding:10px 4px;font-size:30px;line-height:1;border-radius:11px;background:var(--raised);color:var(--duration-color);border:1px solid var(--border);border-bottom:3px solid var(--duration-color)}
-.play-controls .detail-durations button.duration-timer{min-height:0;padding:0;gap:6px;border:0;border-bottom:0;border-radius:0;background:transparent;box-shadow:none}
-.play-controls .detail-durations button.duration-timer .duration-timer-face{width:min(100%,88px);font-size:inherit;gap:3px}
-.play-controls .detail-durations button.duration-timer .duration-timer-percent{font-size:12px}
-.play-controls .detail-durations button.duration-timer .duration-timer-remaining{font-size:12px}
+.play-controls .detail-durations button.duration-timer{min-height:0;padding:0;gap:0;border:0;border-bottom:0;border-radius:0;background:transparent;box-shadow:none}
+.play-controls .detail-durations button.duration-timer .duration-timer-face{width:min(100%,88px);font-size:inherit;gap:1px}
 .play-controls .detail-durations button small{font-size:12px;font-weight:500;line-height:1.2}
 .play-controls .detail-durations button[aria-pressed="true"]{background:color-mix(in srgb,var(--duration-color) 16%,var(--surface));box-shadow:inset 0 0 0 1px var(--duration-color)}
 .play-controls .detail-durations button.duration-timer[aria-pressed="true"]{background:transparent;box-shadow:none}
@@ -775,10 +775,13 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 }
 
 /* Completed cards have a light gray surface with readable prices in either theme. */
-#market-detail[data-duration="60"]{--completed-play-color:#7c3aed}
-#market-detail[data-duration="30"]{--completed-play-color:#2563eb}
-#market-detail[data-duration="15"]{--completed-play-color:#a21caf}
-#market-detail[data-duration="5"]{--completed-play-color:#a16207}
+#market-detail[data-duration="60"]{--completed-play-color:#0e7490}
+#market-detail[data-duration="30"]{--completed-play-color:#a21caf}
+#market-detail[data-duration="15"]{--completed-play-color:#a16207}
+#market-detail[data-duration="5"]{--completed-play-color:#6d28d9}
+#market-detail[data-duration="240"]{--completed-play-color:#be123c}
+#market-detail[data-duration="720"]{--completed-play-color:#047857}
+#market-detail[data-duration="1440"]{--completed-play-color:#1d4ed8}
 #market-detail[data-state="completed"] .detail-card{
  --text:#1f2937;--muted:#566173;--surface:#e5e7eb;--raised:#d1d5db;
  --border:#aeb8c4;--green:#087443;--red:#b42338;
@@ -814,8 +817,10 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 }
 @media(max-width:900px){
  .terminal-page .play-controls .coin-selection{grid-template-columns:minmax(0,1fr);gap:16px}
- .play-controls .play-duration-picker{padding:14px 0 0;border-left:0;border-top:1px solid var(--border)}
- .play-controls .detail-durations{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .terminal-page .play-controls .coin-selection .play-duration-picker{
+  width:100%;max-width:100%;padding:14px 0 0;border-right:0;border-top:1px solid var(--border);justify-content:center;
+ }
+ .terminal-page .play-controls .detail-durations{padding-left:0;border-left:0}
 }
 @media(max-width:700px){
  .terminal-page .topbar.terminal-topbar{grid-template-columns:minmax(0,1fr) auto;gap:12px 16px!important}
@@ -873,7 +878,7 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 @media(max-width:700px){
  .terminal-page .topbar.terminal-topbar{padding:8px 12px;gap:8px 12px!important}
  .terminal-page .terminal-topbar>.brand{font-size:14px}
- .terminal-topbar .brand .p60-mark{width:52px;height:30px}
+ .terminal-topbar .brand .p60-mark{width:52px;height:auto}
  .terminal-topbar .spot{font-size:20px}
  .terminal-topbar #spot-coin-icon{width:28px;height:28px}
  .terminal-topbar .price-row{gap:8px}
@@ -898,18 +903,27 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 }
 @media(prefers-reduced-motion:reduce){#market-detail[data-state="live"] #play-now-label{animation:none}}
 
-/* Blue marks selection; the amber coin rings mark pending bets and interval rings mark directions. */
+/* Soft sky marks coin selection; red/green outer rings mark active Up/Down predictions. */
 :root .terminal-page .play-controls .coin-selection .coin-button[aria-pressed="true"]{
- border-color:#3b82f6;box-shadow:inset 0 0 0 2px #3b82f6;
- background:color-mix(in srgb,#3b82f6 10%,var(--surface));color:var(--text);
+ border-color:#b4c9f5;box-shadow:inset 0 0 0 2px #b4c9f5;
+ background:color-mix(in srgb,#b4c9f5 14%,var(--surface));color:var(--text);
 }
-:root .terminal-page .play-controls .coin-selection .coin-button:focus-visible{outline:2px solid #3b82f6;outline-offset:3px}
+:root .terminal-page .play-controls .coin-selection .coin-button:focus-visible{outline:2px solid #b4c9f5;outline-offset:3px}
 .play-controls .detail-durations button{position:relative}
 .play-controls .detail-durations button[data-prediction="up"]{--prediction-ring:var(--green)}
 .play-controls .detail-durations button[data-prediction="down"]{--prediction-ring:var(--red)}
 .play-controls .detail-durations button[data-prediction="mixed"]{--prediction-ring:var(--green) var(--red) var(--red) var(--green)}
 .play-controls .detail-durations button:is([data-prediction="up"],[data-prediction="down"],[data-prediction="mixed"])::after{
- content:'';position:absolute;inset:-3px;border:2px solid;border-color:var(--prediction-ring);border-radius:14px;pointer-events:none;
+ content:'';position:absolute;inset:-5px;border:3px solid;border-color:var(--prediction-ring);border-radius:50%;pointer-events:none;z-index:5;
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--prediction-ring) 40%,transparent),0 0 12px color-mix(in srgb,var(--prediction-ring) 35%,transparent);
+}
+/* bootstrap always sets data-prediction (including "none"); treat none as unselected for rings. */
+.play-controls .detail-durations button.duration-timer[aria-pressed="true"]:is(:not([data-prediction]),[data-prediction="none"])::before{
+ content:'';position:absolute;inset:-4px;border:2px solid var(--duration-color);border-radius:50%;pointer-events:none;z-index:4;
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--duration-color) 35%,transparent),0 0 14px color-mix(in srgb,var(--duration-color) 24%,transparent);
+}
+.play-controls .detail-durations button.duration-timer[aria-pressed="true"]:is([data-prediction="up"],[data-prediction="down"],[data-prediction="mixed"])::before{
+ content:'';position:absolute;inset:-1px;border:1.5px solid var(--duration-color);border-radius:50%;pointer-events:none;z-index:4;
 }
 
 @media(min-width:1051px) and (max-width:1200px){
@@ -922,14 +936,18 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 }
 
 /* Full hour shares the selected-play header, graph size and card surfaces. */
-#hour-overview{--overview-color:#e879f9;--tier-gutter:54px;--hour-gutter:54px;--chart-height:var(--price-chart-height);overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:5px}
-#hour-overview[data-duration="60"]{--overview-color:#a78bfa}
-#hour-overview[data-duration="30"]{--overview-color:#60a5fa}
-#hour-overview[data-duration="5"]{--overview-color:#fbbf24}
-:root .terminal-page #hour-overview .tier[data-duration="60"]{--tier-color:#a78bfa}
-:root .terminal-page #hour-overview .tier[data-duration="30"]{--tier-color:#60a5fa}
-:root .terminal-page #hour-overview .tier[data-duration="15"]{--tier-color:#e879f9}
-:root .terminal-page #hour-overview .tier[data-duration="5"]{--tier-color:#fbbf24}
+#hour-overview{--overview-color:#f5ebb2;--tier-gutter:54px;--hour-gutter:54px;--chart-height:var(--price-chart-height);overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:5px}
+#hour-overview[data-duration="60"]{--overview-color:#9eeaf5}
+#hour-overview[data-duration="30"]{--overview-color:#f5b8e8}
+#hour-overview[data-duration="15"]{--overview-color:#f5ebb2}
+#hour-overview[data-duration="5"]{--overview-color:#c5b8f7}
+#hour-overview[data-duration="240"]{--overview-color:#f5b4c4}
+#hour-overview[data-duration="720"]{--overview-color:#b8e8c8}
+#hour-overview[data-duration="1440"]{--overview-color:#b4c9f5}
+:root .terminal-page #hour-overview .tier[data-duration="60"]{--tier-color:#9eeaf5}
+:root .terminal-page #hour-overview .tier[data-duration="30"]{--tier-color:#f5b8e8}
+:root .terminal-page #hour-overview .tier[data-duration="15"]{--tier-color:#f5ebb2}
+:root .terminal-page #hour-overview .tier[data-duration="5"]{--tier-color:#c5b8f7}
 #hour-overview .timeline-stack{min-width:1200px;--chart-height:var(--price-chart-height)}
 #hour-overview .hour-chart{margin:0 0 14px;border-radius:12px;overflow:hidden;background:#000}
 #hour-overview .chart-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;height:auto;min-height:52px;padding:10px 55px;gap:12px;background:var(--surface)}
@@ -1125,30 +1143,45 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 .terminal-page .market-desk-category{color:var(--category-accent,var(--text))}
 .terminal-page .market-desk-unit{opacity:.72}
 .terminal-page .play-controls .coin-selection .coin-picker{
- display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:var(--selector-tile);
+ display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:var(--selector-tile);
  gap:var(--selector-gap);width:100%;min-width:0;height:auto;padding:4px;overflow:visible;
 }
-.terminal-page .play-controls .coin-selection .play-duration-picker{display:flex;flex-direction:column;align-items:flex-start;gap:8px;grid-column:1;grid-row:1;width:auto;max-width:none;padding:4px 16px 4px 0;border:0;border-right:2px solid #fff;justify-self:start;align-self:start}
-.terminal-page .play-controls .detail-durations{display:grid;grid-template-columns:repeat(2,var(--interval-size));grid-template-rows:repeat(2,var(--interval-size));gap:8px;width:auto;height:auto;aspect-ratio:auto;margin:0;padding:0;justify-content:initial}
-.terminal-page .play-controls .long-durations{grid-template-columns:repeat(3,var(--interval-size));grid-template-rows:var(--interval-size)}
+.terminal-page .play-controls .coin-selection .play-duration-picker{
+  display:flex;flex-flow:row wrap;align-items:center;justify-content:center;gap:8px 12px;
+  grid-column:1;grid-row:1;width:auto;max-width:100%;min-width:0;padding:4px 16px 4px 0;
+  border:0;border-right:2px solid #fff;justify-self:start;align-self:center;
+}
+.terminal-page .play-controls .detail-durations,
+.terminal-page .play-controls .long-durations{
+  display:flex;flex-flow:row nowrap;align-items:center;justify-content:center;gap:8px;
+  width:auto;height:auto;margin:0;padding:0;border:0;background:transparent;aspect-ratio:auto;
+}
+.terminal-page .play-controls .detail-durations{
+  padding-left:10px;border-left:1px solid color-mix(in srgb,#fff 55%,transparent);
+}
 .terminal-page .play-controls .coin-selection .coin-button,
 .terminal-page .play-controls .detail-durations button{width:var(--selector-tile);height:var(--selector-tile);min-width:44px;min-height:44px;padding:5px;gap:3px;aspect-ratio:1}
 .terminal-page .play-controls .coin-selection .coin-button{width:100%;height:var(--selector-tile);aspect-ratio:auto;font-size:11px;border-radius:8px}
 .terminal-page .play-controls .coin-selection .coin-button img{width:var(--selector-icon)!important;height:var(--selector-icon)!important;object-fit:contain}
-.terminal-page .play-controls .detail-durations button{width:var(--interval-size);height:var(--interval-size);min-width:var(--interval-size);min-height:var(--interval-size);font-size:28px;border-radius:50%;border:2px solid var(--border);background:radial-gradient(circle,var(--raised) 60%,transparent 61%),repeating-conic-gradient(from -1deg,var(--duration-color) 0deg 2deg,transparent 2deg 30deg),var(--surface);background-origin:padding-box;box-shadow:inset 0 0 0 4px var(--surface);color:var(--duration-color)}
+.terminal-page .play-controls .detail-durations button:not(.duration-timer){width:var(--interval-size);height:var(--interval-size);min-width:var(--interval-size);min-height:var(--interval-size);font-size:28px;border-radius:50%;border:2px solid var(--border);background:radial-gradient(circle,var(--raised) 60%,transparent 61%),repeating-conic-gradient(from -1deg,var(--duration-color) 0deg 2deg,transparent 2deg 30deg),var(--surface);background-origin:padding-box;box-shadow:inset 0 0 0 4px var(--surface);color:var(--duration-color)}
 .terminal-page .play-controls .detail-durations button small{font-size:10px}
-.terminal-page .play-controls .detail-durations button[aria-pressed="true"]{border-color:var(--duration-color);background:radial-gradient(circle,color-mix(in srgb,var(--duration-color) 18%,var(--surface)) 60%,transparent 61%),repeating-conic-gradient(from -1deg,var(--duration-color) 0deg 2deg,transparent 2deg 30deg),var(--surface);box-shadow:inset 0 0 0 4px var(--surface),0 0 0 2px color-mix(in srgb,var(--duration-color) 30%,transparent)}
+.terminal-page .play-controls .detail-durations button:not(.duration-timer)[aria-pressed="true"]{border-color:var(--duration-color);background:radial-gradient(circle,color-mix(in srgb,var(--duration-color) 18%,var(--surface)) 60%,transparent 61%),repeating-conic-gradient(from -1deg,var(--duration-color) 0deg 2deg,transparent 2deg 30deg),var(--surface);box-shadow:inset 0 0 0 4px var(--surface),0 0 0 2px color-mix(in srgb,var(--duration-color) 30%,transparent)}
+.terminal-page .play-controls .detail-durations button.duration-timer{width:var(--interval-size);height:auto;min-width:var(--interval-size);min-height:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--duration-color)}
+.terminal-page .play-controls .detail-durations button.duration-timer[aria-pressed="true"]{background:transparent;box-shadow:none;border-color:transparent}
 .terminal-page .play-controls .detail-durations button:is([data-prediction="up"],[data-prediction="down"],[data-prediction="mixed"])::after{border-radius:50%}
 @media(max-width:1050px){
- .terminal-page .play-controls{--selector-tile:60px;--selector-icon:26px}
+ .terminal-page .play-controls{--selector-tile:60px;--selector-icon:26px;--interval-size:56px}
  .terminal-page .play-controls .coin-selection .coin-picker{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .terminal-page .play-controls .coin-selection .play-duration-picker{justify-content:center}
 }
 @media(max-width:700px){
- .terminal-page .play-controls{--selector-tile:44px;--selector-icon:22px;--selector-gap:6px}
+ .terminal-page .play-controls{--selector-tile:44px;--selector-icon:22px;--selector-gap:6px;--interval-size:48px}
  .terminal-page .play-controls .coin-selection{gap:8px}
- .terminal-page .play-controls .coin-selection .play-duration-picker{padding-right:8px}
+ .terminal-page .play-controls .coin-selection .play-duration-picker{padding-right:0;justify-content:center;gap:10px}
  .terminal-page .play-controls .coin-selection .coin-picker{grid-template-columns:repeat(4,minmax(0,1fr))}
  .terminal-page .play-controls .coin-selection .coin-button{font-size:9px;padding:3px;gap:2px}
+ .terminal-page .play-controls .detail-durations,
+ .terminal-page .play-controls .long-durations{gap:6px}
 }
 @media(max-width:480px){
  .terminal-page .play-controls .coin-selection .coin-picker{grid-template-columns:repeat(3,minmax(0,1fr))}

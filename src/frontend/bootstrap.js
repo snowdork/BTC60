@@ -101,10 +101,11 @@
         const context=`${phrase} plays${symbol?' for '+symbol:''}`;
         const direction=state===3?'Up and Down':state===1?'Up':state===2?'Down':'';
         const detail=direction?` · ${direction} prediction${state===3?'s':''} in this hour`:'';
-        if(button.title===context+detail)continue;
-        button.dataset.prediction=marker;
-        button.title=context+detail;
-        button.setAttribute('aria-label','Select '+context+detail);
+        const title=context+detail;
+        if(button.dataset.prediction!==marker)button.dataset.prediction=marker;
+        if(button.title===title)continue;
+        button.title=title;
+        button.setAttribute('aria-label','Select '+title);
       }
     }
     window.addEventListener('account-update',()=>{predictionsDirty=true;renderCoinPredictions();});

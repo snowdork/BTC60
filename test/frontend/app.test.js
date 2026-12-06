@@ -102,6 +102,54 @@ test('detail-predict opens open Interval markets that are not on the Hour grid',
   assert.equal(sandbox.review,null);
 });
 
+test('detail-predict still opens the pane when ticket paint throws',()=>{
+  const start=source.indexOf("window.addEventListener('detail-predict'");
+  const end=source.indexOf("window.addEventListener('coin-change'",start);
+  let opened=0;
+  const dialog={open:false,showModal(){this.open=true;opened++;},close(){this.open=false;}};
+  const long={id:'240-1',minutes:240,status:'open',startsAt:Date.UTC(2026,11,6,4)};
+  const listeners=[];
+  const sandbox={markets:[],market:null,side:null,review:null,marketElements:new Map(),
+    renderTicket(){throw new Error('ticket paint failed');},
+    $:id=>id==='prediction-dialog'?dialog:id==='review-dialog'?{close(){}}:({classList:{toggle(){}}}),
+    window:{addEventListener(type,fn){listeners.push([type,fn]);}}};
+  vm.createContext(sandbox);vm.runInContext(source.slice(start,end),sandbox);
+  const [,fn]=listeners.find(([type])=>type==='detail-predict');
+  assert.throws(()=>fn({detail:{id:long.id,startsAt:long.startsAt,market:long,side:'down'}}));
+  assert.equal(dialog.open,true);
+  assert.equal(opened,1);
+});
+
+test('execution state disables live stake chips without a stale stakeButtons binding',()=>{
+  const start=source.indexOf('function renderExecutionState(');
+  const end=source.indexOf('  /** Check whether the reviewed interval has reached',start);
+  const stake=[];
+  const stakePresets={querySelectorAll:()=>stake};
+  for(let i=0;i<3;i++)stake.push({disabled:false});
+  const nodes=new Map([
+    ['up-chance',{textContent:''}],['down-chance',{textContent:''}],
+    ['price-health',{textContent:''}],['history-health',{textContent:''}],
+    ['execution-health',{textContent:'',style:{}}],['submit-prediction',{textContent:'',disabled:false}],
+    ['stake',{disabled:false}],['confirm-prediction',{disabled:false}],
+    ['no-credits-banner',{hidden:true}],
+  ]);
+  const context={
+    market:{status:'open',id:'15-1',startsAt:1},side:null,review:null,submitting:false,account:{ready:true,user:{id:1}},
+    stakePresets,sideButtons:[{disabled:false},{disabled:false}],
+    health:()=>({ready:true,age:0,reason:''}),renderCreditState:()=>false,renderLivePricing:()=>({cents:50}),
+    reviewExpired:()=>false,budgetAvailable:()=>100,estimateChances:()=>({up:55,down:45}),
+    window:{PredictModel:{feedMode:'live',isHistorical:false,spot:100,now:1,volatility:.01,historyStatus:'ready',calibrations:{},coin:{feed:'coinbase',symbol:'BTC'},estimateChances:()=>({up:55,down:45})},Predict60Category:{name:'Crypto'}},
+    $:id=>nodes.get(id),
+  };
+  vm.createContext(context);
+  vm.runInContext(source.slice(start,end)+';renderExecutionState();',context);
+  assert.equal(nodes.get('up-chance').textContent,'55%');
+  assert.ok(stake.every(button=>button.disabled===false));
+  context.market={status:'settled',id:'15-0',startsAt:0};
+  vm.runInContext('renderExecutionState();',context);
+  assert.ok(stake.every(button=>button.disabled===true));
+});
+
 test('five-minute Now scrolls the shared hourly timeline instead of an individual row',()=>{
  const start=source.indexOf("  $('market-grid').addEventListener('click',event=>{\n    const detail=");
  const end=source.indexOf("  window.addEventListener('detail-predict'",start);
@@ -182,18 +230,53 @@ test('available budget includes a pending hourly grant before the first play of 
 });
 
 test('countdown updates visit pending predictions without scanning settled history',()=>{
-  const start=source.indexOf('function renderPendingTimes()');
-  const end=source.indexOf('  /** Render positions',start);
-  const label={textContent:''},lookups=[];
+  const start=source.indexOf('function activeBetCountdown(');
+  const end=source.indexOf('  /** Paint a compact Active strip',start);
+  const labels=new Map(),lookups=[];
   const pending={id:'pending',start:'12:00',end:'13:00',starts_at:1800000000,ends_at:1800003600};
   const history=Array.from({length:10000},()=>({get settled_at(){throw Error('Countdown scanned settled history');}}));
   const shared=require('../../src/frontend/market-model.js');
-  const context={positions:history,pendingPositions:[pending],document:{hidden:false,getElementById:id=>{lookups.push(id);return label;}},
+  const context={positions:history,pendingPositions:[pending],document:{hidden:false,getElementById:id=>{lookups.push(id);if(!labels.has(id))labels.set(id,{textContent:''});return labels.get(id);}},
     window:{PredictModel:{formatRemaining:shared.formatRemaining}}};
   vm.runInNewContext(source.slice(start,end)+';renderPendingTimes();',context);
-  assert.deepEqual(lookups,['pending-time-pending']);
-  assert.match(label.textContent,/12:00–13:00 UTC/);
-  assert.match(label.textContent,/left|Awaiting settlement/);
+  assert.deepEqual(lookups,['pending-time-pending','hud-active-time-pending']);
+  assert.match(labels.get('pending-time-pending').textContent,/12:00–13:00 UTC/);
+  assert.match(labels.get('pending-time-pending').textContent,/left|Awaiting settlement/);
+  assert.match(labels.get('hud-active-time-pending').textContent,/Settling|\d/);
+});
+
+test('active bets HUD lists open predictions with side and stake',()=>{
+  const start=source.indexOf('function activeBetCountdown(');
+  const end=source.indexOf('  /** Render positions',start);
+  const nodes=new Map(),created=[];
+  const node=()=>({hidden:false,textContent:'',dataset:{},style:{setProperty(){}},listeners:{},childNodes:{length:0},
+    replaceChildren(...kids){this.children=kids;this.childNodes={length:kids.length};},children:[],
+    addEventListener(name,fn){this.listeners[name]=fn;},append(...kids){this.children.push(...kids);},
+    setAttribute(){},click(){this.listeners.click?.();}});
+  ['active-bets','active-bets-list','active-bets-count','show-detail'].forEach(id=>nodes.set(id,node()));
+  const pending=[
+    {id:'a',coin:'BTC',side:'up',minutes:15,cost:12.5,cost_cents:1250,starts_at:1800000000,ends_at:Math.floor(Date.now()/1000)+120,start:'12:00',end:'12:15',marketId:'15-1'},
+    {id:'b',coin:'ETH',side:'down',minutes:60,cost:40,cost_cents:4000,starts_at:1800000000,ends_at:Math.floor(Date.now()/1000)+600,start:'12:00',end:'13:00',marketId:'60-0'},
+  ];
+  const dispatched=[];
+  class FakeEvent{constructor(type,{detail}={}){this.type=type;this.detail=detail;}}
+  const context={
+    pendingPositions:pending,account:{user:{id:1}},money:v=>`${v} credits`,
+    document:{createElement(tag){const el=node();el.tagName=tag;created.push(el);return el;},getElementById:()=>null},
+    CustomEvent:FakeEvent,
+    window:{PredictModel:{formatPlayBadge:m=>`${m}m`,formatRemaining:()=>'2m'},dispatchEvent(event){dispatched.push(event);},CustomEvent:FakeEvent},
+    $:id=>nodes.get(id),
+  };
+  vm.createContext(context);
+  vm.runInContext(source.slice(start,end)+'\nrenderActiveBets();',context);
+  assert.equal(nodes.get('active-bets').hidden,false);
+  assert.equal(nodes.get('active-bets-count').textContent,'2');
+  assert.equal(nodes.get('active-bets-list').children.length,2);
+  const firstButton=nodes.get('active-bets-list').children[0].children.find(child=>child.tagName==='button');
+  assert.match(firstButton.className,/hud-active-item up/);
+  firstButton.listeners.click();
+  assert.equal(dispatched[0].type,'market-interval-select');
+  assert.equal(dispatched[0].detail.minutes,15);
 });
 
 test('account updates refresh pending countdowns and remove settled or signed-out predictions',()=>{
@@ -201,7 +284,7 @@ test('account updates refresh pending countdowns and remove settled or signed-ou
   const end=source.indexOf("  window.addEventListener('account-update'",start);
   const prediction={id:'one',coin:'BTC',market_id:'60-0',mode:'contest',starts_at:1800000000,ends_at:1800003600,cost_cents:100,settled_at:null};
   const context={account:{user:{id:1},predictions:[prediction]},pendingPositions:[],predictionIndex:new Map(),
-    predictionKey:(...parts)=>parts.join(':'),$:()=>({}),renderLastHourScore(){},renderPredictionTrend(){},renderSegmentPredictions(){},renderPositions(){},renderTicket(){}};
+    predictionKey:(...parts)=>parts.join(':'),$:()=>({}),renderLastHourScore(){},renderActiveBets(){},renderPredictionTrend(){},renderSegmentPredictions(){},renderPositions(){},renderTicket(){}};
   vm.createContext(context);vm.runInContext(source.slice(start,end),context);
   context.renderAccount();assert.equal(context.pendingPositions.length,1);
   assert.equal(context.pendingPositions[0].id,'one');
@@ -257,7 +340,7 @@ test('segment refresh preserves stable DOM values and clears stale live movement
   assert.equal(live.change.textContent,'Up +1.00%');assert.equal(closed.price.dataset.direction,'down');
   const initialWrites=writes;render();assert.equal(writes,initialWrites,'Unchanged ticks must not rewrite DOM attributes');
   model.feedConnection='disconnected';render();assert.equal(live.price.textContent,'—');assert.equal(live.direction.hidden,true);
-  model.dataStatus=()=>({ready:false});render();assert.equal(live.action.disabled,true);assert.equal(live.up.disabled,true);assert.equal(closed.action.disabled,false);
+  model.dataStatus=()=>({ready:false,reason:'Price feed disconnected'});render();assert.equal(live.action.disabled,false);assert.equal(live.up.disabled,false);assert.equal(closed.action.disabled,false);assert.equal(live.action.title,'Price feed disconnected');
   assert.equal(live.price.dataset.direction,'');assert.equal(closed.price.textContent,'99');assert.equal(closed.direction.hidden,false);
 });
 

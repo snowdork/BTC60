@@ -75,8 +75,9 @@ class MaintenanceTest(unittest.TestCase):
             with closing(sqlite3.connect(db)) as conn, conn:
                 self.assertEqual(conn.execute('SELECT count(*) FROM users').fetchone()[0], 0)
                 self.assertEqual(conn.execute("SELECT name FROM coins WHERE symbol='BTC'").fetchone()[0], 'Bitcoin')
-                self.assertEqual(conn.execute("SELECT enabled FROM coins WHERE symbol='TRUMP'").fetchone()[0], 1)
-                self.assertEqual(conn.execute("SELECT enabled FROM coins WHERE symbol='WLFI'").fetchone()[0], 1)
+                self.assertEqual(conn.execute("SELECT enabled FROM coins WHERE symbol='SHIB'").fetchone()[0], 1)
+                trump = conn.execute("SELECT enabled FROM coins WHERE symbol='TRUMP'").fetchone()
+                self.assertTrue(trump is None or trump[0] == 0)
                 self.assertEqual(conn.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
             backups = list((Path(folder) / 'backups').glob('*.sqlite3'))
             self.assertEqual(len(backups), 2)

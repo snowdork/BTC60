@@ -1,9 +1,78 @@
 @font-face{font-family:Manrope;src:url('assets/fonts/manrope-latin.woff2') format('woff2');font-weight:400 700;font-display:swap}
 @font-face{font-family:'Space Grotesk';src:url('assets/fonts/space-grotesk-latin.woff2') format('woff2');font-weight:400 700;font-display:swap}
-.brand .p60-mark{display:block;width:72px;height:39px;flex-shrink:0}
-.brand{font-family:'Space Grotesk',sans-serif!important;letter-spacing:-.06em;font-weight:700}
-.brand span,.welcome-brand-name,.welcome-hero-word{
-  background:linear-gradient(105deg,#fff8ea 0%,#f0d48a 38%,#e39a72 68%,#7ec8e3 100%);
-  -webkit-background-clip:text;background-clip:text;color:transparent;
+
+.brand{
+  position:relative;
+  display:inline-flex;
+  flex-direction:column;
+  align-items:center;
+  gap:3px;
+  font-family:'Space Grotesk',sans-serif!important;
+  letter-spacing:-.06em;
+  font-weight:700;
 }
-@media(max-width:480px){.topbar .brand .p60-mark,.auth-nav .brand .p60-mark{width:54px;height:29px}}
+.brand .p60-mark{
+  display:block;
+  width:78px;
+  height:auto;
+  aspect-ratio:136 / 86;
+  flex-shrink:0;
+  overflow:visible;
+  filter:drop-shadow(0 2px 4px #0008);
+}
+.brand .brand-caption,
+.welcome-brand-name,
+.welcome-hero-word{
+  position:relative;
+  display:block;
+  margin:0;
+  padding:0;
+  font:700 11px/1 'Space Grotesk',sans-serif;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  white-space:nowrap;
+  background:linear-gradient(105deg,#fff8ea 0%,#f0d48a 32%,#fff 48%,#e39a72 68%,#7ec8e3 100%);
+  background-size:220% 100%;
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+  -webkit-text-fill-color:transparent;
+  animation:brand-metal-flash 3.6s ease-in-out infinite;
+}
+.brand>span:has(small){
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:2px;
+  background:none;
+  color:var(--muted);
+  -webkit-text-fill-color:currentColor;
+  animation:none;
+}
+.brand>span:has(small){
+  font-size:0;
+  line-height:0;
+  letter-spacing:0;
+}
+.brand>span:has(small)>small{
+  display:block;
+  font-size:9px;
+  line-height:1.2;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+}
+@keyframes brand-metal-flash{
+  0%,70%,100%{background-position:100% 50%;filter:brightness(1)}
+  82%{background-position:0% 50%;filter:brightness(1.35)}
+  90%{background-position:40% 50%;filter:brightness(1.1)}
+}
+@media(prefers-reduced-motion:reduce){
+  .brand .brand-caption,
+  .welcome-brand-name,
+  .welcome-hero-word{animation:none;background-position:50% 50%}
+}
+@media(max-width:480px){
+  .topbar .brand .p60-mark,
+  .auth-nav .brand .p60-mark{width:58px;height:auto}
+  .brand .brand-caption{font-size:9px;letter-spacing:.12em}
+}

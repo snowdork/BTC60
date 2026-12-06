@@ -192,10 +192,12 @@ test('betting closes exactly 5 seconds before every interval ends',()=>{
  }
 });
 
-test('pricing backfill failures are distinct from benchmark failures',()=>{
+test('pricing backfill failures do not block bets once chart benchmarks are ready',()=>{
  const now=100000,market={status:'open',strike:100,up:62,endsAt:200000},model={feedMode:'live',feedConnection:'connected',spot:101,priceUpdatedAt:now,historyStatus:'ready',quoteReady:true};
- assert.equal(dataStatus({...model,pricingHistoryStatus:'error'},market,now).reason,'Odds history unavailable · reconnect');
- assert.equal(dataStatus({...model,pricingHistoryStatus:'loading'},market,now).ready,false);
+ assert.equal(dataStatus({...model,pricingHistoryStatus:'error'},market,now).ready,true);
+ assert.equal(dataStatus({...model,pricingHistoryStatus:'loading'},market,now).ready,true);
+ assert.equal(dataStatus({...model,historyStatus:'loading'},market,now).ready,false);
+ assert.equal(dataStatus({...model,historyStatus:'error'},market,now).reason,'Benchmark history unavailable');
 });
 
 test('prediction budgets may use the full available balance without a fixed per-order cap',()=>{

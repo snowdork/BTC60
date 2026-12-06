@@ -9,10 +9,32 @@
 
   const mode = root.dataset.googleOnboarding;
   const /** Find an authentication interface element by its stable ID. */ find = id => document.getElementById(id);
-  const errorMessage = find(mode === 'login' ? 'auth-error' : 'google-onboarding-error');
+  const errorMessage = find('google-onboarding-error') || find(mode === 'login' ? 'auth-error' : 'google-onboarding-error');
   const status = find('google-onboarding-status');
   let credential = null;
   let busy = false;
+
+  /** Stretch the GIS button across the auth card (Google caps width at 400px). */
+  function syncGoogleButtonWidth() {
+    const button = typeof root.querySelector === 'function' ? root.querySelector('.g_id_signin') : null;
+    if (!button?.dataset) return;
+    const width = Math.max(240, Math.min(400, Math.floor(root.clientWidth || 400)));
+    button.dataset.width = String(width);
+    if (!window.google?.accounts?.id?.renderButton) return;
+    google.accounts.id.renderButton(button, {
+      type: button.dataset.type || 'standard',
+      theme: button.dataset.theme || 'outline',
+      size: button.dataset.size || 'large',
+      text: button.dataset.text || 'continue_with',
+      logo_alignment: button.dataset.logoAlignment || 'left',
+      width
+    });
+  }
+  syncGoogleButtonWidth();
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('load', syncGoogleButtonWidth);
+    window.addEventListener('resize', syncGoogleButtonWidth);
+  }
 
   if (mode === 'signup' && window.location.search === '?google=1') {
     find('auth-form').hidden = true;

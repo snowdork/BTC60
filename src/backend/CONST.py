@@ -47,4 +47,4 @@ HISTORY_DELTA_WINDOW_SECONDS = 300
 ACCOUNT_SETTLED_PREDICTION_LIMIT = 100
 
 # Max enabled instruments per category (catalog policy mirrored in schema triggers).
-MAX_ENABLED_INSTRUMENTS = 15
+MAX_ENABLED_INSTRUMENTS = 14

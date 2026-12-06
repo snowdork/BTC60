@@ -29,3 +29,12 @@ test('demo stays open on content clicks and closes only on its backdrop',()=>{
  click({target:h.dialog,clientX:50,clientY:50});assert.equal(h.dialog.open,true);
  click({target:h.dialog,clientX:5,clientY:50});assert.equal(h.dialog.open,false);
 });
+test('splash can omit the Demo CTA while keeping campaign dialog wiring idle',()=>{
+ const node=()=>({listeners:{},attrs:{},addEventListener(name,fn){this.listeners[name]=fn;},setAttribute(name,value){this.attrs[name]=value;}});
+ const dialog=Object.assign(node(),{open:false,showModal(){this.open=true;},close(){this.open=false;},
+  querySelectorAll:()=>[],getBoundingClientRect:()=>({left:0,right:1,top:0,bottom:1})});
+ assert.doesNotThrow(()=>vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../src/frontend/welcome.js'),'utf8'),{
+  document:{getElementById:id=>id==='welcome-demo'?dialog:id==='welcome-demo-close'?node():null},
+ }));
+ assert.equal(dialog.listeners.click!=null,true);
+});

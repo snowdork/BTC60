@@ -446,7 +446,7 @@ def initialize():
                                  (coin['sortOrder'], coin['symbol'], coin['product']))
             conn.execute('INSERT INTO catalog_migrations VALUES(6)')
 
-        # Raise crypto capacity to 15 and enable TRUMP, WLFI, PEPE, UNI, and BNB once.
+        # Raise crypto capacity and enable SHIB, PEPE, UNI, and BNB once.
         if not conn.execute('SELECT 1 FROM catalog_migrations WHERE version=7').fetchone():
             cap = CONST.MAX_ENABLED_INSTRUMENTS
             conn.executescript(f"""
@@ -461,14 +461,14 @@ def initialize():
             BEGIN SELECT RAISE(ABORT,'Maximum enabled instruments per category reached'); END;
             """)
             additions = [coin for coin in json.loads((SEEDS / 'coins.seed.json').read_text())
-                         if coin['symbol'] in ('BNB', 'UNI', 'PEPE', 'TRUMP', 'WLFI')]
+                         if coin['symbol'] in ('BNB', 'UNI', 'PEPE', 'SHIB')]
             for coin in additions:
                 conn.execute(
                     'INSERT OR IGNORE INTO coins(symbol,name,product,precision,demo_base,icon,enabled,sort_order,category,feed,unit) '
                     "VALUES(?,?,?,?,?,?,0,?,'crypto','coinbase','USD')",
                     (coin['symbol'], coin['name'], coin['product'], coin['precision'],
                      coin['demoBase'], coin['icon'], coin['sortOrder']))
-                # Refresh catalog fields for coins that already existed (e.g. disabled TRUMP).
+                # Refresh catalog fields for coins that already existed (e.g. disabled rows).
                 conn.execute(
                     'UPDATE coins SET name=?, product=?, precision=?, demo_base=?, icon=?, sort_order=? '
                     "WHERE symbol=? AND category='crypto' AND feed='coinbase'",
@@ -481,6 +481,47 @@ def initialize():
                         "UPDATE coins SET enabled=1 WHERE symbol=? AND category='crypto' AND feed='coinbase' AND product=?",
                         (coin['symbol'], coin['product']))
             conn.execute('INSERT INTO catalog_migrations VALUES(7)')
+
+        # Drop stale WLFI (thin Coinbase updates) and enable SHIB once; keep WLFI rows for history.
+        if not conn.execute('SELECT 1 FROM catalog_migrations WHERE version=8').fetchone():
+            conn.execute("UPDATE coins SET enabled=0 WHERE symbol='WLFI'")
+            additions = [coin for coin in json.loads((SEEDS / 'coins.seed.json').read_text())
+                         if coin['symbol'] == 'SHIB']
+            for coin in additions:
+                conn.execute(
+                    'INSERT OR IGNORE INTO coins(symbol,name,product,precision,demo_base,icon,enabled,sort_order,category,feed,unit) '
+                    "VALUES(?,?,?,?,?,?,0,?,'crypto','coinbase','USD')",
+                    (coin['symbol'], coin['name'], coin['product'], coin['precision'],
+                     coin['demoBase'], coin['icon'], coin['sortOrder']))
+                conn.execute(
+                    'UPDATE coins SET name=?, product=?, precision=?, demo_base=?, icon=?, sort_order=? '
+                    "WHERE symbol=? AND category='crypto' AND feed='coinbase'",
+                    (coin['name'], coin['product'], coin['precision'], coin['demoBase'],
+                     coin['icon'], coin['sortOrder'], coin['symbol']))
+                room = conn.execute(
+                    "SELECT count(*) FROM coins WHERE enabled=1 AND category='crypto'").fetchone()[0] < CONST.MAX_ENABLED_INSTRUMENTS
+                if room:
+                    conn.execute(
+                        "UPDATE coins SET enabled=1 WHERE symbol=? AND category='crypto' AND feed='coinbase' AND product=?",
+                        (coin['symbol'], coin['product']))
+            conn.execute('INSERT INTO catalog_migrations VALUES(8)')
+
+        # Cap crypto at 14 (7×2 picker) and retire TRUMP once; keep rows for settlement history.
+        if not conn.execute('SELECT 1 FROM catalog_migrations WHERE version=9').fetchone():
+            cap = CONST.MAX_ENABLED_INSTRUMENTS
+            conn.execute("UPDATE coins SET enabled=0 WHERE symbol='TRUMP'")
+            conn.executescript(f"""
+            DROP TRIGGER IF EXISTS max_enabled_coins_insert;
+            DROP TRIGGER IF EXISTS max_enabled_coins_update;
+            CREATE TRIGGER max_enabled_coins_insert BEFORE INSERT ON coins
+            WHEN NEW.enabled=1 AND (SELECT count(*) FROM coins WHERE enabled=1 AND category=NEW.category)>={cap}
+            BEGIN SELECT RAISE(ABORT,'Maximum enabled instruments per category reached'); END;
+            CREATE TRIGGER max_enabled_coins_update BEFORE UPDATE OF enabled,category ON coins
+            WHEN NEW.enabled=1 AND (OLD.enabled=0 OR OLD.category<>NEW.category)
+              AND (SELECT count(*) FROM coins WHERE enabled=1 AND category=NEW.category)>={cap}
+            BEGIN SELECT RAISE(ABORT,'Maximum enabled instruments per category reached'); END;
+            """)
+            conn.execute('INSERT INTO catalog_migrations VALUES(9)')
 
         if oilprice_api.configured():
             for symbol,product in oilprice_api.SYMBOLS.items():

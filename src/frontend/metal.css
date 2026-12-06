@@ -10,6 +10,15 @@
   --metal-ink: #0c0e13;
   --metal-plate: #161b24;
   --metal-sheen: linear-gradient(180deg, #ffffff38, transparent 42%);
+  --neon-bitcoin: #ffe08a;
+  --neon-oil: #ffb08a;
+  --neon-weather: #7ef0ff;
+  --neon-line: color-mix(in srgb, var(--neon-weather) 55%, var(--neon-bitcoin));
+  --neon-glow: 0 0 8px color-mix(in srgb, var(--neon-weather) 55%, transparent),
+    0 0 18px color-mix(in srgb, var(--neon-bitcoin) 40%, transparent),
+    0 0 32px color-mix(in srgb, var(--neon-oil) 28%, transparent);
+  --neon-outline: 0 0 0 1px color-mix(in srgb, var(--neon-line) 75%, #fff),
+    var(--neon-glow);
 }
 
 /* Splash: forecast desk — bitcoin gold, oil copper, weather steel. */
@@ -132,7 +141,8 @@
 }
 .title-screen .welcome-nav .p60-mark {
   width: clamp(52px, 6vw, 68px);
-  height: clamp(28px, 3.2vw, 37px);
+  height: auto;
+  aspect-ratio: 136 / 86;
   filter: drop-shadow(0 4px 10px #0008);
 }
 .title-screen .welcome-brand-name {
@@ -142,29 +152,46 @@
 }
 .title-screen .welcome-brand-lockup {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: 6px;
   margin: 0 0 clamp(12px, 1.8vh, 18px);
-  padding: 10px 14px 10px 10px;
-  border: 1px solid #ffffff2a;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #1a2230ee, #0e141cee);
-  box-shadow: inset 0 1px 0 #ffffff22, 0 10px 24px #0006;
+  padding: 10px 14px 12px;
+  border: 1px solid color-mix(in srgb, var(--metal-brass) 55%, #ffffff44);
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, #ffffff28, transparent 42%),
+    linear-gradient(165deg, #3a4556 0%, #1a212c 48%, #0d1218 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff55,
+    inset 0 -1px 0 #0007,
+    0 0 0 1px #0009,
+    0 10px 22px #0007,
+    0 0 20px color-mix(in srgb, var(--neon-bitcoin) 18%, transparent);
   isolation: isolate;
 }
 .title-screen .welcome-hero-mark {
-  width: 72px;
-  height: 39px;
-  filter: none;
+  width: 118px;
+  height: 61px;
+  filter: drop-shadow(0 2px 5px #000a);
   animation: none;
   flex: 0 0 auto;
+  border-radius: 0;
 }
 .title-screen .welcome-hero-word {
-  font: 700 clamp(28px, 4vw, 40px)/1 'Space Grotesk', sans-serif;
-  letter-spacing: -.05em;
-  color: #f7f4ee;
-  background: none;
-  -webkit-text-fill-color: currentColor;
+  position: relative;
+  display: block;
+  font: 700 clamp(14px, 1.8vw, 18px)/1 'Space Grotesk', sans-serif;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  background: linear-gradient(105deg, #fff8ea 0%, #f0d48a 30%, #fff 48%, #e39a72 70%, #7ec8e3 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: brand-metal-flash 3.6s ease-in-out infinite;
 }
 .title-screen .welcome-triad {
   gap: 8px;
@@ -202,16 +229,17 @@
 }
 .title-screen .welcome-nav :is(.winners-link, .den-link, .theme-toggle, .welcome-nav-login) {
   background: linear-gradient(180deg, #273041, #141922);
-  border-color: #ffffff2a;
-  box-shadow: inset 0 1px 0 #ffffff22;
+  border-color: color-mix(in srgb, var(--neon-weather) 45%, #ffffff33);
+  box-shadow: inset 0 1px 0 #ffffff22, 0 0 10px color-mix(in srgb, var(--neon-weather) 28%, transparent);
   color: #f6f3ec;
   border-radius: 8px;
 }
 .title-screen .welcome-nav .welcome-nav-join {
   background: linear-gradient(120deg, #f8e7b4, #e4c56b 40%, #e39a72 78%, #c4845a);
   color: #1c1408;
-  border-color: #f3e2ae;
-  box-shadow: inset 0 1px 0 #fff7;
+  border-color: var(--neon-bitcoin);
+  box-shadow: inset 0 1px 0 #fff7, 0 0 12px color-mix(in srgb, var(--neon-bitcoin) 45%, transparent),
+    0 0 24px color-mix(in srgb, var(--neon-oil) 28%, transparent);
   border-radius: 8px;
 }
 .title-screen .welcome-nav .welcome-nav-join:hover {
@@ -239,11 +267,17 @@
 .title-screen .welcome-join-button {
   background: linear-gradient(120deg, #f8e7b4, #e4c56b 42%, #e39a72);
   color: #1c1408;
-  border: 1px solid #f3e2ae;
-  box-shadow: inset 0 1px 0 #fff8;
+  border: 1px solid var(--neon-bitcoin);
+  box-shadow: inset 0 1px 0 #fff8, var(--neon-outline);
+  animation: neon-outline-pulse 3.2s ease-in-out infinite;
 }
 .title-screen .welcome-join-button:hover {
   background: linear-gradient(120deg, #fff1c8, #f0d48a 50%, #f0b08a);
+  box-shadow: inset 0 1px 0 #fff8,
+    0 0 0 1px #fff8,
+    0 0 14px color-mix(in srgb, var(--neon-bitcoin) 70%, transparent),
+    0 0 28px color-mix(in srgb, var(--neon-oil) 45%, transparent),
+    0 0 42px color-mix(in srgb, var(--neon-weather) 30%, transparent);
 }
 .title-screen .welcome-fine {
   letter-spacing: .04em;
@@ -300,12 +334,14 @@
 .welcome-stage .metal-ring {
   position: absolute;
   inset: 28px 18px 48px 36px;
-  border: 1px solid #f0d48a55;
+  border: 1px solid color-mix(in srgb, var(--neon-line) 55%, transparent);
   border-radius: 50%;
   box-shadow:
     inset 0 0 0 14px #ffffff08,
-    0 0 40px #f0d48a18,
-    0 0 80px #e39a7212;
+    0 0 0 1px color-mix(in srgb, var(--neon-weather) 35%, transparent),
+    0 0 28px color-mix(in srgb, var(--neon-bitcoin) 32%, transparent),
+    0 0 56px color-mix(in srgb, var(--neon-oil) 22%, transparent),
+    0 0 80px color-mix(in srgb, var(--neon-weather) 16%, transparent);
   animation: metal-ring-breathe 7.5s ease-in-out infinite;
 }
 @keyframes metal-ring-breathe {
@@ -344,7 +380,13 @@
   background:
     radial-gradient(circle at 32% 28%, #fff 0 8%, transparent 36%),
     conic-gradient(from 210deg, #5c564c, #f7edd4, #8d867a, #fff8e6, #4e493f, #e4c56b, #5c564c);
-  box-shadow: inset 0 0 0 6px #0d1118, inset 0 0 0 8px #d9c48a, 0 16px 28px #0008;
+  box-shadow:
+    inset 0 0 0 6px #0d1118,
+    inset 0 0 0 8px #d9c48a,
+    0 16px 28px #0008,
+    0 0 0 1px color-mix(in srgb, var(--neon-bitcoin) 55%, transparent),
+    0 0 14px color-mix(in srgb, var(--neon-bitcoin) 35%, transparent),
+    0 0 26px color-mix(in srgb, var(--neon-weather) 22%, transparent);
 }
 .metal-duration-value {
   display: inline-flex;
@@ -426,8 +468,17 @@
   0%, 100% { transform: translateY(0) rotate(0deg); }
   50% { transform: translateY(-8px) rotate(1.5deg); }
 }
+@keyframes neon-outline-pulse {
+  0%, 100% {
+    filter: brightness(1) saturate(1);
+  }
+  50% {
+    filter: brightness(1.08) saturate(1.18);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .metal-durations li { animation: none; }
+  .metal-durations li,
+  .title-screen .welcome-join-button { animation: none; }
 }
 
 .title-screen .welcome-stats > div,
@@ -472,21 +523,33 @@ html[data-theme="light"] .welcome-page.title-screen:before {
     linear-gradient(0deg, #f7f4eef0, transparent 68%),
     url('assets/backgrounds/prediction-master-splash.webp') center top / cover no-repeat;
 }
-html[data-theme="light"] .title-screen .welcome-brand-name,
-html[data-theme="light"] .title-screen .welcome-hero-word {
+html[data-theme="light"] .title-screen .welcome-brand-name {
   color: #1a1c22;
   background: none;
   -webkit-text-fill-color: currentColor;
+  animation: none;
 }
 html[data-theme="light"] .title-screen .welcome-brand-lockup {
-  background: linear-gradient(180deg, #ffffffee, #f0ebe0ee);
-  border-color: #1a1c2222;
+  background:
+    linear-gradient(180deg, #ffffff, transparent 42%),
+    linear-gradient(165deg, #f7f4ee, #e7e1d4);
+  border-color: color-mix(in srgb, var(--metal-brass) 40%, #1a1c2244);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 #0001, 0 8px 18px #0002;
+}
+html[data-theme="light"] .title-screen .welcome-hero-word {
+  background: linear-gradient(105deg, #2a2418 0%, #8a7040 30%, #fff8ea 48%, #c4845a 72%, #5a6a78 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 html[data-theme="light"] .title-screen .welcome-copy h1 { color: #1a1c22; }
 html[data-theme="light"] .title-screen .welcome-nav :is(.winners-link, .den-link, .theme-toggle, .welcome-nav-login) {
   background: linear-gradient(180deg, #fff, #e7e1d4);
   color: #1a1c22;
-  border-color: #1a1c2224;
+  border-color: color-mix(in srgb, var(--neon-weather) 40%, #1a1c2224);
+  box-shadow: inset 0 1px 0 #fff8, 0 0 10px color-mix(in srgb, var(--neon-weather) 22%, transparent);
 }
 html[data-theme="light"] .title-screen .welcome-stats,
 html[data-theme="light"] .title-screen .welcome-prizes,
@@ -509,8 +572,8 @@ html[data-theme="light"] .title-screen .welcome-steps li { background: #f7f4ee; 
   .welcome-stage .metal-ring,
   .metal-atmosphere { display: none; }
   .title-screen .welcome-brand-lockup { justify-content: center; margin-bottom: 8px; }
-  .title-screen .welcome-hero-mark { width: 72px; height: 40px; }
-  .title-screen .welcome-hero-word { font-size: clamp(28px, 8vw, 40px); }
+  .title-screen .welcome-hero-mark { width: 100px; height: 52px; }
+  .title-screen .welcome-hero-word { font-size: 13px; }
   .title-screen .welcome-copy h1 { font-size: clamp(32px, 8.5vw, 44px); margin-bottom: 10px; }
   .title-screen .welcome-intro { font-size: 14px; max-width: 34ch; }
   .title-screen .welcome-actions { justify-content: center; flex-wrap: wrap; gap: 8px; }
@@ -543,12 +606,11 @@ html[data-theme="light"] .title-screen .welcome-steps li { background: #f7f4ee; 
   .welcome-page.title-screen .welcome-hero { min-height: 0; padding-block: 12px; }
   .welcome-stage { min-height: 260px; }
   .metal-durations { height: 240px; }
-  .title-screen .welcome-hero-mark { width: 80px; height: 44px; }
-  .title-screen .welcome-hero-word { font-size: clamp(30px, 4vw, 44px); }
+  .title-screen .welcome-hero-mark { width: 110px; height: 57px; }
   .title-screen .welcome-copy h1 { font-size: clamp(34px, 4vw, 48px); }
 }
 @media (max-width: 480px) {
-  .title-screen .welcome-nav .p60-mark { width: 44px; height: 24px; }
+  .title-screen .welcome-nav .p60-mark { width: 44px; height: auto; }
   .title-screen .welcome-brand-name { font-size: 16px; }
   .metal-durations li,
   .metal-durations li[data-mins="60"],
@@ -665,10 +727,17 @@ html[data-theme="light"] body.auth-page .auth-card input { background: #fff !imp
   --red: #ff4d6a;
   --amber: #e4c56b;
   --cyan: #e8eef6;
-  --metal-60: var(--metal-gold);
-  --metal-30: var(--metal-steel);
-  --metal-15: var(--metal-copper);
-  --metal-5: var(--metal-brass);
+  --dur-60: #9eeaf5;
+  --dur-30: #f5b8e8;
+  --dur-15: #f5ebb2;
+  --dur-5: #c5b8f7;
+  --dur-240: #f5b4c4;
+  --dur-720: #b8e8c8;
+  --dur-1440: #b4c9f5;
+  --metal-60: var(--dur-60);
+  --metal-30: var(--dur-30);
+  --metal-15: var(--dur-15);
+  --metal-5: var(--dur-5);
 }
 .terminal-page .market-workspace { --price-chart-height: 248px; }
 .terminal-page .topbar.terminal-topbar.hud-topbar {
@@ -677,6 +746,35 @@ html[data-theme="light"] body.auth-page .auth-card input { background: #fff !imp
     linear-gradient(180deg, #1c222d, #10141b);
   border-bottom-color: #ffffff24;
   box-shadow: inset 0 1px 0 #ffffff28, 0 10px 28px #0006;
+}
+.terminal-page .hud-topbar .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid color-mix(in srgb, var(--metal-brass) 45%, #ffffff33);
+  border-radius: 10px;
+  background:
+    linear-gradient(180deg, #ffffff22, transparent 40%),
+    linear-gradient(165deg, #343c4c, #161c26 55%, #0e1218);
+  box-shadow:
+    inset 0 1px 0 #ffffff44,
+    inset 0 -1px 0 #0006,
+    0 0 0 1px #0008,
+    0 4px 12px #0005;
+}
+.terminal-page .hud-topbar .brand {
+  gap: 2px;
+}
+.terminal-page .hud-topbar .brand .p60-mark {
+  width: 72px;
+  height: 37px;
+  border-radius: 0;
+  filter: drop-shadow(0 1px 2px #0008);
+}
+.terminal-page .hud-topbar .brand-caption {
+  font-size: 10px;
+  letter-spacing: .16em;
 }
 .terminal-page .terminal-topbar.hud-topbar .hud-player {
   --hud-glow: var(--metal-gold);
@@ -691,12 +789,14 @@ html[data-theme="light"] body.auth-page .auth-card input { background: #fff !imp
   background: linear-gradient(180deg, #ffffff12, transparent 40%), var(--raised);
   box-shadow: inset 0 1px 0 #ffffff22;
 }
+.terminal-page .hud-active-bets,
 .terminal-page .hud-prediction-trend {
   background: linear-gradient(180deg, #ffffff12, transparent 42%), #12161d;
   border-color: #ffffff28;
   box-shadow: inset 0 1px 0 #ffffff18;
 }
-.terminal-page .hud-trend-item {
+.terminal-page .hud-trend-item,
+.terminal-page .hud-active-item {
   background: color-mix(in srgb, var(--trend-color) 12%, #0d1118);
   border-color: color-mix(in srgb, var(--trend-color) 40%, #ffffff22);
 }
@@ -710,100 +810,171 @@ html[data-theme="light"] body.auth-page .auth-card input { background: #fff !imp
   color: #f7f4ee;
   box-shadow: inset 0 1px 0 #ffffff30, inset 0 -2px 0 var(--metal-gold);
 }
-.terminal-page [data-detail-duration="60"] { --duration-color: var(--metal-60); }
-.terminal-page [data-detail-duration="30"] { --duration-color: var(--metal-30); }
-.terminal-page [data-detail-duration="15"] { --duration-color: var(--metal-15); }
-.terminal-page [data-detail-duration="5"] { --duration-color: var(--metal-5); }
-.terminal-page [data-detail-duration="240"] { --duration-color: #c4a574; }
-.terminal-page [data-detail-duration="720"] { --duration-color: #9aa7b8; }
-.terminal-page [data-detail-duration="1440"] { --duration-color: #d9c39a; }
+.terminal-page [data-detail-duration="60"] { --duration-color: var(--dur-60); }
+.terminal-page [data-detail-duration="30"] { --duration-color: var(--dur-30); }
+.terminal-page [data-detail-duration="15"] { --duration-color: var(--dur-15); }
+.terminal-page [data-detail-duration="5"] { --duration-color: var(--dur-5); }
+.terminal-page [data-detail-duration="240"] { --duration-color: var(--dur-240); }
+.terminal-page [data-detail-duration="720"] { --duration-color: var(--dur-720); }
+.terminal-page [data-detail-duration="1440"] { --duration-color: var(--dur-1440); }
 :root .terminal-page .play-controls .coin-selection .coin-button[aria-pressed="true"] {
   border-color: var(--metal-gold);
   box-shadow: inset 0 0 0 2px var(--metal-gold), inset 0 1px 0 #fff6;
   background: color-mix(in srgb, var(--metal-gold) 16%, var(--surface));
   color: var(--text);
 }
-.interval-clock[data-duration="60"] { --duration-color: var(--metal-60); }
-.interval-clock[data-duration="30"] { --duration-color: var(--metal-30); }
+.interval-clock[data-duration="60"] { --duration-color: var(--dur-60); }
+.interval-clock[data-duration="30"] { --duration-color: var(--dur-30); }
 .interval-clock[data-duration="15"],
-.interval-clock { --duration-color: var(--metal-15); }
-.interval-clock[data-duration="5"] { --duration-color: var(--metal-brass); }
-.interval-clock[data-duration="240"] { --duration-color: #c4a574; }
-.interval-clock[data-duration="720"] { --duration-color: #9aa7b8; }
-.interval-clock[data-duration="1440"] { --duration-color: #d9c39a; }
+.interval-clock { --duration-color: var(--dur-15); }
+.interval-clock[data-duration="5"] { --duration-color: var(--dur-5); }
+.interval-clock[data-duration="240"] { --duration-color: var(--dur-240); }
+.interval-clock[data-duration="720"] { --duration-color: var(--dur-720); }
+.interval-clock[data-duration="1440"] { --duration-color: var(--dur-1440); }
 .interval-clock {
+  --timer-complete: var(--duration-color);
+  --timer-track: color-mix(in srgb, var(--duration-color) 24%, #ffffff14);
+  --timer-highlight: color-mix(in srgb, var(--duration-color) 34%, transparent);
   background:
-    radial-gradient(circle at 32% 26%, #ffffff66, transparent 28%),
-    radial-gradient(circle, #12161d 58%, transparent 59%),
-    repeating-conic-gradient(from -1deg, var(--duration-color) 0deg 2.2deg, transparent 2.2deg 30deg),
-    conic-gradient(from 210deg, #4a453c, #f4ead0, #6e675c, #fff6df, #4a453c);
-  box-shadow: inset 0 0 0 3px #10141b, 0 6px 14px #0006;
+    repeating-conic-gradient(from -.4deg, #ffffff40 0 .7deg, transparent .7deg 6deg),
+    radial-gradient(circle at 50% 46%, #1a202a 0 57%, transparent 58%),
+    linear-gradient(165deg, #2a3140, #12161d);
+  border: 1px solid color-mix(in srgb, var(--duration-color) 55%, #ffffff33);
+  box-shadow: inset 0 0 0 1px #0006, 0 3px 10px #0006;
 }
 .terminal-page .duration-timer-face {
+  --timer-complete: var(--duration-color);
+  --timer-track: color-mix(in srgb, var(--duration-color) 24%, #ffffff14);
+  --timer-highlight: color-mix(in srgb, var(--duration-color) 34%, transparent);
   background:
-    radial-gradient(circle at 32% 26%, #ffffff55, transparent 30%),
-    radial-gradient(circle, #12161d 56%, transparent 57%),
-    conic-gradient(from 210deg, #4a453c, #f4ead0, #6e675c, #fff6df, #4a453c);
+    repeating-conic-gradient(from -.4deg, #ffffff38 0 .7deg, transparent .7deg 6deg),
+    radial-gradient(circle at 50% 46%, #1a202a 0 57%, transparent 58%),
+    linear-gradient(165deg, #2a3140, #12161d);
   border-color: color-mix(in srgb, var(--duration-color) 55%, #ffffff33);
-  box-shadow: inset 0 0 0 3px #10141b, 0 6px 14px #0006;
+  box-shadow: inset 0 0 0 1px #0006, 0 3px 10px #0006;
 }
 .terminal-page .duration-timer[aria-pressed="true"] .duration-timer-face {
-  box-shadow: inset 0 0 0 3px #10141b, inset 0 0 0 5px color-mix(in srgb, var(--duration-color) 70%, transparent), 0 6px 14px #0006;
+  border-color: color-mix(in srgb, var(--duration-color) 80%, #fff);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--duration-color) 40%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--duration-color) 45%, transparent),
+    0 3px 12px #0007;
+}
+.terminal-page .duration-timer-face b {
+  color: #f4f6f8;
+}
+#market-detail .interval-play-hud .interval-clock strong {
+  color: #f4f6f8;
+}
+#market-detail .interval-play-hud #play-countdown {
+  color: #e8ecf2;
 }
 
-#market-detail { --play-color: var(--metal-copper); }
-#market-detail[data-duration="60"] { --play-color: var(--metal-gold); }
-#market-detail[data-duration="30"] { --play-color: var(--metal-steel); }
-#market-detail[data-duration="15"] { --play-color: var(--metal-copper); }
-#market-detail[data-duration="5"] { --play-color: var(--metal-brass); }
-#market-detail[data-duration="240"] { --play-color: #c4a574; }
-#market-detail[data-duration="720"] { --play-color: #9aa7b8; }
-#market-detail[data-duration="1440"] { --play-color: #d9c39a; }
-:root .terminal-page #hour-overview .tier[data-duration="60"] { --tier-color: var(--metal-gold); }
-:root .terminal-page #hour-overview .tier[data-duration="30"] { --tier-color: var(--metal-steel); }
-:root .terminal-page #hour-overview .tier[data-duration="15"] { --tier-color: var(--metal-copper); }
-:root .terminal-page #hour-overview .tier[data-duration="5"] { --tier-color: var(--metal-brass); }
-#hour-overview[data-duration="60"] { --overview-color: var(--metal-gold); }
-#hour-overview[data-duration="30"] { --overview-color: var(--metal-steel); }
+#market-detail { --play-color: var(--dur-15); }
+#market-detail[data-duration="60"] { --play-color: var(--dur-60); }
+#market-detail[data-duration="30"] { --play-color: var(--dur-30); }
+#market-detail[data-duration="15"] { --play-color: var(--dur-15); }
+#market-detail[data-duration="5"] { --play-color: var(--dur-5); }
+#market-detail[data-duration="240"] { --play-color: var(--dur-240); }
+#market-detail[data-duration="720"] { --play-color: var(--dur-720); }
+#market-detail[data-duration="1440"] { --play-color: var(--dur-1440); }
+:root .terminal-page #hour-overview .tier[data-duration="60"] { --tier-color: var(--dur-60); }
+:root .terminal-page #hour-overview .tier[data-duration="30"] { --tier-color: var(--dur-30); }
+:root .terminal-page #hour-overview .tier[data-duration="15"] { --tier-color: var(--dur-15); }
+:root .terminal-page #hour-overview .tier[data-duration="5"] { --tier-color: var(--dur-5); }
+#hour-overview[data-duration="60"] { --overview-color: var(--dur-60); }
+#hour-overview[data-duration="30"] { --overview-color: var(--dur-30); }
 #hour-overview[data-duration="15"],
-#hour-overview { --overview-color: var(--metal-copper); }
-#hour-overview[data-duration="5"] { --overview-color: var(--metal-brass); }
+#hour-overview { --overview-color: var(--dur-15); }
+#hour-overview[data-duration="5"] { --overview-color: var(--dur-5); }
+#hour-overview[data-duration="240"] { --overview-color: var(--dur-240); }
+#hour-overview[data-duration="720"] { --overview-color: var(--dur-720); }
+#hour-overview[data-duration="1440"] { --overview-color: var(--dur-1440); }
 
+#market-detail {
+  position: relative;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--neon-line) 70%, #fff);
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, #ffffff10, transparent 28%),
+    linear-gradient(165deg, #1a212c, #0c1018 60%, #090c12);
+  box-shadow:
+    inset 0 1px 0 #ffffff22,
+    0 0 0 1px color-mix(in srgb, var(--neon-line) 40%, transparent),
+    var(--neon-glow),
+    0 14px 36px #0008;
+  animation: playfield-neon-pulse 4s ease-in-out infinite;
+}
+@keyframes playfield-neon-pulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 1px 0 #ffffff22,
+      0 0 0 1px color-mix(in srgb, var(--neon-line) 40%, transparent),
+      var(--neon-glow),
+      0 14px 36px #0008;
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 #ffffff33,
+      0 0 0 1px #fff6,
+      0 0 12px color-mix(in srgb, var(--neon-weather) 65%, transparent),
+      0 0 28px color-mix(in srgb, var(--neon-bitcoin) 45%, transparent),
+      0 0 48px color-mix(in srgb, var(--neon-oil) 30%, transparent),
+      0 14px 36px #0008;
+  }
+}
 #market-detail .interval-play-hud,
 #hour-overview .chart-toolbar {
   background:
     linear-gradient(180deg, #ffffff18, transparent 34%),
     linear-gradient(120deg, #2a3140, #151a23 48%, #1a212c);
-  border: 1px solid #ffffff28;
+  border: 1px solid color-mix(in srgb, var(--neon-line) 45%, #ffffff28);
   border-radius: 14px;
-  box-shadow: inset 0 1px 0 #ffffff2a, inset 0 -1px 0 #0006, 0 10px 28px #0005;
+  box-shadow:
+    inset 0 1px 0 #ffffff2a,
+    inset 0 -1px 0 #0006,
+    0 0 14px color-mix(in srgb, var(--neon-weather) 16%, transparent),
+    0 10px 28px #0005;
 }
 #market-detail .interval-play-hud .play-navigation,
-#market-detail .interval-play-hud .play-segment .segment-price-hud {
-  background:
-    linear-gradient(180deg, #ffffff16, transparent 40%),
-    linear-gradient(165deg, #303848, #171d28 55%, #12161d);
-  border-color: #ffffff30;
-  box-shadow: inset 0 1px 0 #ffffff28, inset 0 -2px 0 #0005, 0 6px 16px #0004;
+#market-detail .interval-play-hud .play-segment .segment-price-hud,
+#market-detail .interval-play-hud .play-segment .segment-prediction-controls {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
-#market-detail .interval-play-hud .play-navigation {
+#market-detail .interval-play-hud {
   border-left: 3px solid var(--play-color, var(--metal-copper));
 }
 #market-detail .interval-play-hud .play-segment .segment-chances button {
   background:
     linear-gradient(180deg, #ffffff22, transparent 42%),
     linear-gradient(165deg, #3a4454, #1a202a);
-  border: 1px solid #ffffff2e;
+  border: 2px solid currentColor;
   box-shadow: inset 0 1px 0 #ffffff33, 0 4px 12px #0005;
-  color: #f7f4ee;
 }
 #market-detail .interval-play-hud .play-segment .segment-odds-up {
-  border-bottom: 2px solid var(--green);
-  color: #9dffc8;
+  color: var(--green);
+  border-color: var(--green);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--green) 28%, transparent), transparent 48%),
+    linear-gradient(165deg, #3a4454, #1a202a);
+  box-shadow:
+    inset 0 1px 0 #ffffff33,
+    0 0 0 1px color-mix(in srgb, var(--green) 35%, transparent),
+    0 4px 12px #0005;
 }
 #market-detail .interval-play-hud .play-segment .segment-odds-down {
-  border-bottom: 2px solid var(--red);
-  color: #ff9aab;
+  color: var(--red);
+  border-color: var(--red);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--red) 28%, transparent), transparent 48%),
+    linear-gradient(165deg, #3a4454, #1a202a);
+  box-shadow:
+    inset 0 1px 0 #ffffff33,
+    0 0 0 1px color-mix(in srgb, var(--red) 35%, transparent),
+    0 4px 12px #0005;
 }
 #market-detail .interval-play-hud .play-segment .segment-action {
   background: linear-gradient(180deg, #f8e7b4, #e4c56b 48%, #a8843a);
@@ -834,13 +1005,17 @@ html[data-theme="light"] body.auth-page .auth-card input { background: #fff !imp
 #hour-overview .hour-chart {
   background:
     linear-gradient(180deg, #1c222c, #0a0c10 14%, #000);
-  border: 1px solid #ffffff2a;
+  border: 1px solid color-mix(in srgb, var(--neon-line) 40%, #ffffff2a);
   border-radius: 14px;
   box-shadow:
     inset 0 1px 0 #ffffff22,
     inset 0 0 0 1px #ffffff10,
     inset 0 22px 40px #ffffff0c,
+    0 0 18px color-mix(in srgb, var(--neon-bitcoin) 18%, transparent),
     0 12px 28px #0007;
+}
+@media (prefers-reduced-motion: reduce) {
+  #market-detail { animation: none; }
 }
 #hour-overview .chart-plot,
 #market-detail .play-chart {

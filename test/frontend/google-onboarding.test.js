@@ -80,7 +80,7 @@ test('login shares credential submission and routes signup and linking responses
 test('login shows a readable message for connection failures and permits retry',async()=>{
  const s=setup('login',()=>{throw TypeError('Failed to fetch');});
  await s.select();
- assert.match(s.get('auth-error').textContent,/Unable to connect/);
+ assert.match(s.get('google-onboarding-error').textContent,/Unable to connect/);
  assert.equal(s.destinations.length,0);
  await s.select();
  assert.equal(s.calls.filter(call=>call.path==='/api/auth/google').length,2);
