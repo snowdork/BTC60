@@ -337,7 +337,38 @@
   $('play-chart').addEventListener('pointermove',updateHover);
   $('play-chart').addEventListener('pointerleave',clearHover);
   $('play-chart').addEventListener('pointerdown',updateHover);
-  window.addEventListener('coin-change',()=>{cancelHistory();historyCache.clear();selectedStart=null;clearHover();render(true);});
+  /** Prefer the soonest unsettled contest play for the newly selected coin. */
+  function pendingPlayForCoin(){
+    const account=window.Predict60Account;
+    syncPredictionIndex();
+    if(!account?.user||model.feedMode==='demo')return null;
+    const now=Date.now();
+    const open=(account.predictions||[]).filter(p=>p.mode==='contest'&&p.coin===model.coin.symbol&&p.settled_at==null&&Number.isFinite(p.starts_at)&&p.ends_at*1000>now);
+    if(!open.length)return null;
+    open.sort((a,b)=>a.ends_at-b.ends_at);
+    if(durationSelected){
+      const match=open.find(p=>{
+        const mins=Number(String(p.market_id||'').split('-')[0])||Math.round((p.ends_at-p.starts_at)/60);
+        return mins===minutes;
+      });
+      if(match)return match;
+    }
+    return open[0];
+  }
+  window.addEventListener('coin-change',()=>{
+    cancelHistory();historyCache.clear();clearHover();
+    const pending=pendingPlayForCoin();
+    if(pending){
+      const mins=Number(String(pending.market_id||'').split('-')[0])||Math.round((pending.ends_at-pending.starts_at)/60);
+      if([5,15,30,60].includes(mins))minutes=mins;
+      selectedStart=pending.starts_at*1000;
+      durationSelected=true;
+      showDetail(true);
+      return;
+    }
+    selectedStart=null;
+    render(true);
+  });
   showDetail(true);
   ['btc-market-update','btc-price-update','btc-chances-update'].forEach(name=>window.addEventListener(name,()=>render()));
   window.addEventListener('account-update',()=>{predictionSource=null;render();});

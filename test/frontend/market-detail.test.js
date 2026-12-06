@@ -411,6 +411,24 @@ test('duration changes return to the current play and coin switches refresh iden
  assert.equal(h.field(0,'coin-name').textContent,'ETH');
 });
 
+test('returning to a coin restores the pending Interval play',()=>{
+ const start=Date.UTC(2026,10,2,17,25)/1000;
+ const predictions=[{id:'bet',mode:'contest',coin:'BTC',market_id:'5-5',starts_at:start,ends_at:start+300,side:'up',cost_cents:2500,cents:55,settled_at:null}];
+ const h=detailHarness({predictions});
+ h.click('show-overview');
+ h.durations[0].listeners.click();
+ assert.equal(h.get('hour-overview').hidden,false);
+ h.model.coin={...h.model.coin,symbol:'ETH',name:'Ethereum',icon:'eth.svg'};
+ h.events.get('coin-change')();
+ assert.equal(h.get('hour-overview').hidden,false,'other coins without bets stay on Hour');
+ h.model.coin={...h.model.coin,symbol:'BTC',name:'Bitcoin',icon:'btc.svg'};
+ h.events.get('coin-change')();
+ assert.equal(h.get('hour-overview').hidden,true,'pending BTC bet opens Interval');
+ assert.equal(h.get('market-detail').dataset.duration,'5');
+ assert.equal(h.get('play-timeframe').textContent,'17:25 – 17:30 UTC');
+ assert.match(h.field(0,'predictions').children[0].textContent,/↑ Up · 25.00 credits/);
+});
+
 test('play reuses history across price ticks and refreshes replaced candles',()=>{
  const h=detailHarness(),inputs=[];
  const plot=h.model.minutePlot;

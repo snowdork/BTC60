@@ -96,6 +96,36 @@ test('five-minute Now scrolls the shared hourly timeline instead of an individua
  assert.equal(row.scrollLeft,0);
 });
 
+test('coin switches keep the hour timeline scroll position',()=>{
+ const start=source.indexOf('function renderMarkets()');
+ const end=source.indexOf('  /** Estimate the selected interval',start);
+ const hour=Date.UTC(2026,9,12,18);
+ const markets=[60,15,30].flatMap(minutes=>[{id:`${minutes}-0`,minutes,status:'open',startsAt:hour,start:'18:00',end:'19:00'}])
+  .concat(Array.from({length:12},(_,i)=>({id:`5-${i}`,minutes:5,status:i===2?'open':'queued',startsAt:hour+i*300000,start:'18:00',end:'18:05'})));
+ let scrollLeft=240;
+ const active={getBoundingClientRect:()=>({left:500})};
+ const fiveTier={dataset:{duration:'5'},querySelector:()=>({offsetWidth:54})};
+ const fiveRow={closest:()=>fiveTier,querySelector:sel=>sel==='.market-card.open'?active:null};
+ const timeline={get scrollLeft(){return scrollLeft;},set scrollLeft(v){scrollLeft=v;},getBoundingClientRect:()=>({left:10})};
+ const grid={innerHTML:'',dataset:{hour:String(hour)},offsetParent:{},querySelectorAll(selector){
+  if(selector==='.tier-cards')return [fiveRow];
+  if(selector==='.tier-coin-icon'||selector==='[data-market]')return [];
+  return [];
+ }};
+ const model={coin:{symbol:'BTC',icon:'btc.svg'},displayHour:hour,hour:`BTC:live:${new Date(hour).toISOString()}`};
+ vm.runInNewContext(source.slice(start,end)+`
+  window.PredictModel.coin={symbol:'ETH',icon:'eth.svg'};
+  window.PredictModel.hour='ETH:live:'+new Date(${hour}).toISOString();
+  renderMarkets();
+ `,{
+  markets,market:markets[0],$:id=>id==='market-grid'?grid:id==='hour-overview'?timeline:{},
+  marketElements:new Map(),window:{PredictSegmentCard:require('../../src/frontend/segment-card.js'),PredictModel:model},
+  outcome:()=>'up',price:String,renderSegmentPredictions(){},renderChances(){}
+ });
+ assert.equal(scrollLeft,240,'same UTC hour must not re-pan when only the coin changes');
+ assert.equal(grid.dataset.hour,String(hour));
+});
+
 test('last-hour winner badge requires a finalized first-place result and clears on other states',()=>{
   const start=source.indexOf('function renderLastHourScore()');
   const end=source.indexOf('  /** Render account from',start);

@@ -513,9 +513,21 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 .play-timeline{padding:0;overflow:hidden;margin:18px 0 0;border-bottom:0;border-radius:12px 12px 0 0}
 .market-workspace{--price-chart-height:180px}
 .play-chart{height:var(--price-chart-height);position:relative}
-.play-chart svg{width:100%;height:100%;display:block}
+.play-chart svg{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
 .play-boundaries{stroke:color-mix(in srgb,var(--play-color) 32%,transparent);stroke-dasharray:3 3}
 .play-price-line{fill:none;stroke:var(--play-color);stroke-width:2;vector-effect:non-scaling-stroke}
+.play-price-guide{fill:none;stroke-width:1.25;stroke-dasharray:5 4;vector-effect:non-scaling-stroke;pointer-events:none}
+.play-price-guide.start{stroke:color-mix(in srgb,var(--muted) 80%,var(--text))}
+.play-price-guide.close{stroke:var(--cyan)}
+.play-price-guide.close[data-direction="up"]{stroke:var(--green)}
+.play-price-guide.close[data-direction="down"]{stroke:var(--red)}
+.play-guide-label{position:absolute;right:8px;z-index:2;transform:translateY(-50%);padding:2px 6px;border-radius:4px;background:color-mix(in srgb,var(--surface) 88%,transparent);border:1px solid var(--border);font:700 10px/1.2 'JetBrains Mono',monospace;color:var(--muted);pointer-events:none;white-space:nowrap}
+.play-guide-label.close{color:var(--cyan)}
+.play-guide-label.close[data-direction="up"]{color:var(--green)}
+.play-guide-label.close[data-direction="down"]{color:var(--red)}
+.play-hover-guide{stroke:color-mix(in srgb,var(--text) 45%,transparent);stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
+.play-hover-tip{fill:var(--text);stroke:var(--surface);stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
+.play-chart-tooltip{position:absolute;z-index:3;transform:translate(-50%,-120%);padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--border);color:var(--text);font:700 11px/1.2 'JetBrains Mono',monospace;white-space:nowrap;pointer-events:none;box-shadow:0 8px 18px #0006}
 .prediction-cutoff-line{fill:none;stroke:#f59e0b;stroke-width:1;stroke-dasharray:5 4;vector-effect:non-scaling-stroke;pointer-events:none}
 .play-times{display:flex;justify-content:space-between;font:11px monospace;color:var(--muted);padding:12px 0}
 .play-times span{width:0;text-align:center;white-space:nowrap}

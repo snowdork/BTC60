@@ -22,6 +22,10 @@
     const model=window.PredictModel;
     return account.user&&model.feedMode!=='demo'?predictionIndex.get(predictionKey(model.coin.symbol,selected.id,selected.startsAt))||[]:[];
   }
+  /** Prefer frozen settlement strike/close so hour cards cannot disagree with Won/Lost. */ function settlementBenchmarks(selected){
+    const settled=segmentPredictions(selected).find(p=>p.settled_at!=null&&Number.isFinite(p.strike)&&Number.isFinite(p.close_price));
+    return settled?{strike:settled.strike,close:settled.close_price}:null;
+  }
   const /** Update a DOM text node only when the displayed value changes. */ setText=(element,value)=>{if(element.textContent!==value)element.textContent=value;};
   let market=markets.find(m=>m.id==='15-2'),side=null,review=null,initialMarketChosen=false,submitting=false,budgetMarketKey=null;
   const /** Return the signed-in account balance in credits or the initial preview balance. */ balance=()=>account.user?(account.contestWallet?.remaining_cents||0)/100:initialBalance;
@@ -102,6 +106,8 @@
     markets.forEach(m=>{
       const nodes=marketElements.get(m.id);
       if(!nodes?.price)return;
+      const settlement=m.status==='settled'?settlementBenchmarks(m):null;
+      const strike=settlement?settlement.strike:m.strike,close=settlement?settlement.close:m.close;
       if(nodes.now){
         const active=!model.isHistorical&&m.status==='open'&&model.now>=m.startsAt&&model.now<m.endsAt;
         if(nodes.now.hidden===active)nodes.now.hidden=!active;
@@ -120,7 +126,7 @@
         }
         if(nodes.coin.alt!==model.coin.name)nodes.coin.alt=model.coin.name;
         setText(nodes.coinName,model.coin.symbol);
-        setText(nodes.strike,m.status==='queued'?'Set at open':Number.isFinite(m.strike)?price(m.strike):'—');
+        setText(nodes.strike,m.status==='queued'?'Set at open':Number.isFinite(strike)?price(strike):'—');
         const queued=m.status==='queued',boundary=queued?m.startsAt:m.endsAt;
         const seconds=Math.max(0,Math.ceil((boundary-model.now)/1000));
         setText(nodes.countdown,m.status==='settled'?'Interval ended':Number.isFinite(seconds)?`${queued?'Starts in':'Ends in'} ${Math.floor(seconds/60)}m ${String(seconds%60).padStart(2,'0')}s${!queued&&seconds<=5?' · Betting closed':''}`:'Waiting for interval time');
@@ -144,24 +150,24 @@
         const readOnly=m.status!=='open';
         if(nodes.chances.hidden!==readOnly)nodes.chances.hidden=readOnly;
         if(nodes.summary.hidden===readOnly)nodes.summary.hidden=!readOnly;
-        setText(nodes.summary,m.status==='queued'?'Benchmark is set when this interval opens.':Number.isFinite(m.strike)&&Number.isFinite(m.close)?`${m.close>=m.strike?'↑ Up':'↓ Down'} wins · ${price(m.strike)} → ${price(m.close)}`:'Awaiting exact settlement candles');
+        setText(nodes.summary,m.status==='queued'?'Benchmark is set when this interval opens.':Number.isFinite(strike)&&Number.isFinite(close)?`${close>=strike?'↑ Up':'↓ Down'} wins · ${price(strike)} → ${price(close)}`:'Awaiting exact settlement candles');
       }
-      const current=m.status==='settled'?m.close:m.status==='queued'?NaN:model.spot;
-      const valid=!assessment&&(m.status==='settled'||fresh)&&Number.isFinite(current)&&current>0&&Number.isFinite(m.strike)&&m.strike>0;
+      const current=m.status==='settled'?close:m.status==='queued'?NaN:model.spot;
+      const valid=!assessment&&(m.status==='settled'||fresh)&&Number.isFinite(current)&&current>0&&Number.isFinite(strike)&&strike>0;
       if(nodes.direction.hidden===valid)nodes.direction.hidden=!valid;
       if(nodes.change.hidden===valid)nodes.change.hidden=!valid;
-      const delta=current-m.strike,direction=valid?(delta>=0?'up':'down'):'';
+      const delta=current-strike,direction=valid?(delta>=0?'up':'down'):'';
       if(nodes.price.dataset.direction!==direction)nodes.price.dataset.direction=direction;
       setText(nodes.price,valid?price(current):'—');
       if(nodes.movement){
-        const change=valid?window.PredictSegmentCard.priceMovement(m.strike,current):null;
+        const change=valid?window.PredictSegmentCard.priceMovement(strike,current):null;
         if(nodes.movement.hidden===!!change)nodes.movement.hidden=!change;
         setText(nodes.movement,change?change.label:'');
         const movementDirection=change?change.direction:'';
         if(nodes.movement.dataset.direction!==movementDirection)nodes.movement.dataset.direction=movementDirection;
       }
       if(!valid)return;
-      const movement=(Math.abs(delta)/m.strike*100).toFixed(2);
+      const movement=(Math.abs(delta)/strike*100).toFixed(2);
       const directionClass=`segment-direction ${direction}`,changeClass=`segment-direction-change ${direction}`;
       if(nodes.direction.className!==directionClass)nodes.direction.className=directionClass;
       if(nodes.change.className!==changeClass)nodes.change.className=changeClass;
@@ -214,9 +220,11 @@
     });
   }
   /** Render markets from the latest account, market, and interface state. */ function renderMarkets() {
-    const grid=$('market-grid'),resetScroll=grid.dataset.hour!==window.PredictModel.hour||grid.dataset.scrollPending==='true';
-    if(grid.dataset.hour!==window.PredictModel.hour)delete grid.dataset.selection;
-    grid.dataset.hour=window.PredictModel.hour;
+    // Key scroll reset on the UTC hour only — coin is part of PredictModel.hour and must not re-pan the timeline.
+    const hourKey=String(window.PredictModel.displayHour??'');
+    const grid=$('market-grid'),resetScroll=grid.dataset.hour!==hourKey||grid.dataset.scrollPending==='true';
+    if(grid.dataset.hour!==hourKey)delete grid.dataset.selection;
+    grid.dataset.hour=hourKey;
     grid.dataset.scrollPending=String(grid.offsetParent===null);
     $('market-grid').innerHTML=[60,15,30,5].map(minutes=>{
       const items=markets.filter(m=>m.minutes===minutes);
@@ -264,14 +272,16 @@
   }
   /** Render interval details from the latest account, market, and interface state. */ function renderIntervalDetails(){
     const model=window.PredictModel,queued=market.status==='queued';
-    const result=!queued&&Number.isFinite(market.strike)&&Number.isFinite(market.close)?outcome(market.strike,market.close):null;
+    const settlement=queued?null:settlementBenchmarks(market);
+    const strike=settlement?settlement.strike:market.strike,close=settlement?settlement.close:market.close;
+    const result=!queued&&Number.isFinite(strike)&&Number.isFinite(close)?outcome(strike,close):null;
     $('interval-result').textContent=queued?'Upcoming interval':result?`${result==='up'?'↑ Up':'↓ Down'} settled`:'Awaiting settlement price';
     $('interval-result').style.color=queued?'var(--amber)':result==='up'?'var(--green)':result==='down'?'var(--red)':'var(--muted)';
     const facts=[['Coin',`${model.coin.name} (${model.coin.symbol})`],['Duration',`${market.minutes} minutes`],['Time frame',`${market.start} – ${market.end} UTC`]];
     if(Number.isFinite(market.startsAt))facts.push(['Date',new Date(market.startsAt).toISOString().slice(0,10)]);
     if(queued){facts.push(['Starting target','Set when the interval opens']);}
     else{
-      facts.push(['Closing price',Number.isFinite(market.close)?price(market.close):'Awaiting history']);
+      facts.push(['Closing price',Number.isFinite(close)?price(close):'Awaiting history']);
       const saved=segmentPredictions(market);
       if(saved.length){
         const settled=saved.filter(p=>p.settled_at!=null),cost=saved.reduce((sum,p)=>sum+p.cost_cents,0),paid=settled.reduce((sum,p)=>sum+p.payout_cents,0);
@@ -309,8 +319,10 @@
     const q=currentQuote();
     $('submit-prediction').classList.toggle('bear',side==='down');
     $('submit-prediction').classList.toggle('pick-direction',side===null);
-    $('ticket-note').textContent=!open?(queued?'Select an open market to make a prediction.':Number.isFinite(market.strike)&&Number.isFinite(market.close)?`Settlement: ${outcome(market.strike,market.close)==='up'?'Up':'Down'} at ${price(market.close)}.`:'Waiting for market history.'):!q?(side===null?'Choose Up or Down to review your prediction.':'Enter at least 1 credit within your available balance.'):'Bets close 5s before interval end · No real money';
-    $('settlement-description').textContent=!Number.isFinite(market.strike)&&!queued?'Waiting for a benchmark from minute history.':queued?'The starting benchmark is set when this interval opens.':`Up wins if the closing minute-candle close is at least ${price(market.strike)}. An unchanged price resolves Up.${window.PredictModel.coin.feed==='twelvedata'?' Twelve Data oil minute close · USD/barrel.':window.PredictModel.coin.feed==='simulated'?' Simulated oil benchmark · USD/barrel.':''}`;
+    const settlement=open||queued?null:settlementBenchmarks(market);
+    const settleStrike=settlement?settlement.strike:market.strike,settleClose=settlement?settlement.close:market.close;
+    $('ticket-note').textContent=!open?(queued?'Select an open market to make a prediction.':Number.isFinite(settleStrike)&&Number.isFinite(settleClose)?`Settlement: ${outcome(settleStrike,settleClose)==='up'?'Up':'Down'} at ${price(settleClose)}.`:'Waiting for market history.'):!q?(side===null?'Choose Up or Down to review your prediction.':'Enter at least 1 credit within your available balance.'):'Bets close 5s before interval end · No real money';
+    $('settlement-description').textContent=!Number.isFinite(settleStrike)&&!queued?'Waiting for a benchmark from minute history.':queued?'The starting benchmark is set when this interval opens.':`Up wins if the closing minute-candle close is at least ${price(settleStrike)}. An unchanged price resolves Up.${window.PredictModel.coin.feed==='twelvedata'?' Twelve Data oil minute close · USD/barrel.':window.PredictModel.coin.feed==='simulated'?' Simulated oil benchmark · USD/barrel.':''}`;
     $('balance').textContent='C$ '+currency.format(balance());
     renderExecutionState();
   }
@@ -452,7 +464,7 @@
     marketElements.forEach(({card},id)=>card.classList.toggle('selected',id===market.id));
     renderTicket();if(!$('prediction-dialog').open)$('prediction-dialog').showModal();
   });
-  window.addEventListener('coin-change',()=>{$('prediction-dialog').close();initialMarketChosen=false;side=null;review=null;$('review-dialog').close();renderMarkets();renderTicket();});
+  window.addEventListener('coin-change',()=>{delete $('market-grid').dataset.selection;$('prediction-dialog').close();initialMarketChosen=false;side=null;review=null;$('review-dialog').close();renderMarkets();renderTicket();});
   window.addEventListener('btc-market-update',()=>{if(!initialMarketChosen){const active=markets.find(m=>m.minutes===15&&m.status==='open'&&Number.isFinite(m.strike));if(active){market=active;initialMarketChosen=true;}}if(review&&review.hour!==window.PredictModel.hour&&!reviewExpired()){review=null;$('review-dialog').close();}renderMarkets();renderTicket();renderReviewChance();});
   window.addEventListener('btc-chances-update',renderChances);
   window.addEventListener('btc-price-update',renderChances);

@@ -220,9 +220,11 @@
     });
   }
   /** Render markets from the latest account, market, and interface state. */ function renderMarkets() {
-    const grid=$('market-grid'),resetScroll=grid.dataset.hour!==window.PredictModel.hour||grid.dataset.scrollPending==='true';
-    if(grid.dataset.hour!==window.PredictModel.hour)delete grid.dataset.selection;
-    grid.dataset.hour=window.PredictModel.hour;
+    // Key scroll reset on the UTC hour only — coin is part of PredictModel.hour and must not re-pan the timeline.
+    const hourKey=String(window.PredictModel.displayHour??'');
+    const grid=$('market-grid'),resetScroll=grid.dataset.hour!==hourKey||grid.dataset.scrollPending==='true';
+    if(grid.dataset.hour!==hourKey)delete grid.dataset.selection;
+    grid.dataset.hour=hourKey;
     grid.dataset.scrollPending=String(grid.offsetParent===null);
     $('market-grid').innerHTML=[60,15,30,5].map(minutes=>{
       const items=markets.filter(m=>m.minutes===minutes);
@@ -462,7 +464,7 @@
     marketElements.forEach(({card},id)=>card.classList.toggle('selected',id===market.id));
     renderTicket();if(!$('prediction-dialog').open)$('prediction-dialog').showModal();
   });
-  window.addEventListener('coin-change',()=>{$('prediction-dialog').close();initialMarketChosen=false;side=null;review=null;$('review-dialog').close();renderMarkets();renderTicket();});
+  window.addEventListener('coin-change',()=>{delete $('market-grid').dataset.selection;$('prediction-dialog').close();initialMarketChosen=false;side=null;review=null;$('review-dialog').close();renderMarkets();renderTicket();});
   window.addEventListener('btc-market-update',()=>{if(!initialMarketChosen){const active=markets.find(m=>m.minutes===15&&m.status==='open'&&Number.isFinite(m.strike));if(active){market=active;initialMarketChosen=true;}}if(review&&review.hour!==window.PredictModel.hour&&!reviewExpired()){review=null;$('review-dialog').close();}renderMarkets();renderTicket();renderReviewChance();});
   window.addEventListener('btc-chances-update',renderChances);
   window.addEventListener('btc-price-update',renderChances);

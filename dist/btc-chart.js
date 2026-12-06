@@ -311,6 +311,18 @@
     }
     $('segment-results').replaceChildren(...markers);
   }
+  /** Keep the Y-axis labels inside the visible hour scroller while the wide timeline pans. */
+  function pinPriceScale(){
+    const timeline=$('hour-overview'),high=$('chart-high'),low=$('chart-low'),plot=$('btc-chart')?.parentElement;
+    if(!timeline||!high||!low||!plot||timeline.hidden)return;
+    const plotRect=plot.getBoundingClientRect(),viewRect=timeline.getBoundingClientRect();
+    const plotRight=Number.isFinite(plotRect.right)?plotRect.right:(plotRect.left||0)+(plotRect.width||0);
+    const viewRight=Number.isFinite(viewRect.right)?viewRect.right:(viewRect.left||0)+(viewRect.width||0);
+    if(!(plotRect.width>0)||!(viewRect.width>0))return;
+    const inset=`${Math.max(0,plotRight-viewRight)+8}px`;
+    if(high.style.right!==inset)high.style.right=inset;
+    if(low.style.right!==inset)low.style.right=inset;
+  }
   /** Project valid price points into SVG coordinates and update chart and benchmark labels. */ function draw(now,force=false) {
     const displayTime=historical?hour+3600000:now;
     $('hour-overview').dataset.state=historical?'completed':'live';
@@ -331,6 +343,7 @@
     stack.style.setProperty('--hour-progress',`${fraction*100}%`);
     stack.style.setProperty('--cursor-x',`${bounds.left-stackBounds.left+fraction*bounds.width}px`);
     stack.style.setProperty('--cursor-top',`${bounds.top-stackBounds.top}px`);
+    pinPriceScale();
     $('time-cursor-label').textContent=clock(now);
     const wallTime=Date.now();
     const currentClock=$('workspace-clock');
@@ -455,6 +468,7 @@
   window.addEventListener('market-overview',()=>draw(currentTime(),true));
   window.addEventListener('market-duration-change',()=>draw(currentTime(),true));
   window.addEventListener('resize',()=>draw(currentTime(),true));
+  $('hour-overview').addEventListener('scroll',pinPriceScale,{passive:true});
   document.querySelectorAll('[data-coin]').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.coin!==coin.symbol)selectCoin(button.dataset.coin);}));
   let savedCoin=window.PredictCoins.available[0].symbol;try{const preference=localStorage.getItem(`predict_selected_coin_${window.Predict60Category?.id||'crypto'}`)||localStorage.getItem('predict_selected_coin');if(window.PredictCoins.available.some(coin=>coin.symbol===preference))savedCoin=preference;}catch{}
   selectCoin(savedCoin);frameId=setTimeout(()=>frame(performance.now()),1000);

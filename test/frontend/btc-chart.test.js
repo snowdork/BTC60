@@ -84,7 +84,23 @@ test('switching back to a coin reconnects its chart after short and long absence
   assert(trail.some(p=>p.price===110)&&trail.some(p=>p.price===111),'observed movement survives navigation');
   assert(trail.every(p=>p.price<200),'other coin prices do not enter the restored chart');
   assert.equal((h.element('btc-line').d.match(/M/g)||[]).length,1,`${elapsed}ms away does not break the line`);
+  assert.match(h.element('chart-high').textContent,/\$/);
+  assert.match(h.element('chart-low').textContent,/\$/);
  }
+});
+
+test('hour price scale stays pinned inside the visible scroller',async()=>{
+ const h=chartHarness();await flush();
+ const plot=h.element('btc-chart');
+ plot.parentElement={getBoundingClientRect:()=>({left:0,right:1200,width:1200})};
+ h.element('hour-overview').hidden=false;
+ h.element('hour-overview').getBoundingClientRect=()=>({left:0,right:900,width:900});
+ h.element('hour-overview').listeners.scroll();
+ assert.equal(h.element('chart-high').style.right,'308px');
+ assert.equal(h.element('chart-low').style.right,'308px');
+ h.element('hour-overview').getBoundingClientRect=()=>({left:0,right:1200,width:1200});
+ h.element('hour-overview').listeners.scroll();
+ assert.equal(h.element('chart-high').style.right,'8px');
 });
 
 test('returning from another page reconnects the chart without losing recorded prices',async()=>{

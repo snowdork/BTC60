@@ -96,7 +96,7 @@
     });
   }
   /** Combine minute history with observed one-second prices and align the live edge to display time. */
-  function minutePlot(candles,start,end,now,live=null,secondPoints=[]){
+  function minutePlot(candles,start,end,now,live=null,secondPoints=[],benchmarks=null){
     const byMinute=new Map();
     for(const c of candles){
       if(!Array.isArray(c)||c.length<5||!Number.isFinite(c[0]))continue;
@@ -132,10 +132,26 @@
       if(samples.at(-1)?.t===now)samples.pop();
       samples.push({t:now,price});
     }
+    const strike=Number.isFinite(benchmarks?.strike)&&benchmarks.strike>0?benchmarks.strike:null;
+    const close=Number.isFinite(benchmarks?.close)&&benchmarks.close>0?benchmarks.close:null;
+    // Pin visible endpoints to the same benchmarks the card settles against.
+    if(strike!=null){
+      const index=samples.findIndex(p=>p.t===start);
+      if(index>=0)samples[index]={t:start,price:strike};
+      else samples.push({t:start,price:strike});
+    }
+    if(close!=null&&now>=end){
+      const index=samples.findIndex(p=>p.t===end);
+      if(index>=0)samples[index]={t:end,price:close};
+      else samples.push({t:end,price:close});
+    }
+    if(strike!=null||close!=null)samples.sort((a,b)=>a.t-b.t);
     let low=Infinity,high=-Infinity;
     for(const c of bars){low=Math.min(low,c[1]);high=Math.max(high,c[2]);}
     for(const p of samples){low=Math.min(low,p.price);high=Math.max(high,p.price);}
-    if(low===Infinity)return {line:'',up:'',down:'',tip:null,count:0,secondCount:0};
+    if(strike!=null){low=Math.min(low,strike);high=Math.max(high,strike);}
+    if(close!=null){low=Math.min(low,close);high=Math.max(high,close);}
+    if(low===Infinity)return {line:'',up:'',down:'',tip:null,count:0,secondCount:0,samples:[],guides:[]};
     const pad=Math.max((high-low)*.08,high*.000001);low-=pad;high+=pad;
     const /** Project a timestamp onto the interval's horizontal axis. */ x=t=>(t-start)/(end-start)*1000;
     const /** Project a price using the range of recorded minute highs and lows. */ y=p=>116-(p-low)/(high-low)*102;
@@ -146,11 +162,14 @@
     const line=samples.map((p,i)=>`${i&&p.t-samples[i-1].t<=60000?'L':'M'}${xy(p.t,p.price)}`).join(' ');
     const paths={up:'',down:''},half=60000/(end-start)*1000*.36;
     for(const c of bars){
-      const center=x(c[0]*1000+30000),open=y(c[3]),close=y(c[4]),top=Math.min(open,close),height=Math.max(.8,Math.abs(open-close));
+      const center=x(c[0]*1000+30000),open=y(c[3]),closeY=y(c[4]),top=Math.min(open,closeY),height=Math.max(.8,Math.abs(open-closeY));
       paths[c[4]>=c[3]?'up':'down']+=`M${center.toFixed(3)},${y(c[2]).toFixed(3)}V${y(c[1]).toFixed(3)} M${(center-half).toFixed(3)},${top.toFixed(3)}h${(half*2).toFixed(3)}v${height.toFixed(3)}h${(-half*2).toFixed(3)}Z `;
     }
+    const guides=[];
+    if(strike!=null)guides.push({kind:'start',price:strike,y:y(strike),path:`M0,${y(strike).toFixed(3)}H1000`});
+    if(close!=null&&now>=end)guides.push({kind:'close',price:close,y:y(close),path:`M0,${y(close).toFixed(3)}H1000`});
     const last=samples.at(-1);
-    return {line,...paths,tip:last?{x:x(last.t),y:y(last.price),price:last.price}:null,low,high,count:bars.length,secondCount:recorded.length};
+    return {line,...paths,tip:last?{x:x(last.t),y:y(last.price),price:last.price}:null,low,high,count:bars.length,secondCount:recorded.length,samples,guides,start,end};
   }
   const model={markets,quote,outcome,estimateChances,minuteVolatility,normalCDF,calibratedProbability,dataStatus,configure,adjacentMarkets,minutePlot,quoteReady:false,initialBalance:10000,spot:67528.50,coin:typeof window!=='undefined'?window.PredictCoins.available[0]:null};
   if (typeof module !== 'undefined' && module.exports) module.exports=model;
