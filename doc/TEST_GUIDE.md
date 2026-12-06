@@ -132,16 +132,19 @@ or save a JUnit report:
 
 Account coverage includes signup, initial hourly credits, duplicate-email
 protection, login errors and recovery, password visibility, session restoration,
-protected navigation, welcome redirects, logout and revoked sessions, and
-password changes across two browser contexts.
+protected navigation (including `prediction-den.html`), welcome redirects,
+logout and revoked sessions, and password changes across two browser contexts.
 
 Terminal coverage includes category availability, catalog bootstrap/retry,
-player HUD, coin/theme preferences, all durations, Interval/Hour cards and
-shortcuts, previous/upcoming plays, historical-hour/live navigation and menu
-navigation. Browser fixtures intercept ticker, candle, pricing-history and
-WebSocket data at a fixed time; accounts and the catalog use the real API.
-These tests do not verify Google authentication, order execution, settlement
-or live Coinbase connectivity. See the
+player HUD, coin/theme preferences, short play durations on the Hour grid,
+Interval/Hour cards and shortcuts, previous/upcoming plays, historical-hour/live
+navigation and menu navigation. Browser fixtures intercept ticker, candle,
+pricing-history and WebSocket data at a fixed time; accounts and the catalog use
+the real API. Interval-only long plays (4h/12h/24h), sub-minute Interval history
+granularity, Prediction-Den UI chrome and splash sky-coin presentation are
+covered by frontend unit tests and the TypeScript splash suite rather than this
+Python terminal file. These tests do not verify Google authentication, order
+execution, settlement or live Coinbase connectivity. See the
 [Python suite README](../test/e2e_python/README.md) for fixture details.
 
 <a id="playwright-account-browser-tests"></a>
@@ -151,14 +154,17 @@ or live Coinbase connectivity. See the
 The TypeScript account suite is retained as an optional backup for troubleshooting
 and comparison. It covers the same 17 account scenarios on desktop and mobile,
 for 34 checks; terminal navigation is covered by the primary Python suite.
-The root npm package contains Playwright Test; `doc/package.json` remains the
-separate documentation dependency set. Install the application Python dependencies
-as above, then run the backup explicitly:
+Splash and Prediction-Den presentation checks live in `test/e2e/splash.spec.ts`
+and run with the broader TypeScript Playwright invocation (`npm run test:e2e`),
+not the accounts-only script. The root npm package contains Playwright Test;
+`doc/package.json` remains the separate documentation dependency set. Install
+the application Python dependencies as above, then run the backup explicitly:
 
 ```bash
 npm ci
 npx playwright install chromium
 npm run test:e2e:accounts -- --retries=0 --output=test-results/e2e_typescript
+npx playwright test test/e2e/splash.spec.ts --retries=0 --output=test-results/e2e_typescript
 ```
 
 On a Linux CI image without browser libraries, use
@@ -219,19 +225,20 @@ live feed.
 
 | Suite files | Coverage |
 | --- | --- |
-| `test/e2e_python/test_accounts.py` | Primary account browser coverage: 17 scenarios on desktop/mobile Chromium, including real SQLite sessions, signup/login/logout, protected navigation and password changes across two browser contexts. Run with `.venv/bin/python -m pytest test/e2e_python/test_accounts.py`. |
+| `test/e2e_python/test_accounts.py` | Primary account browser coverage: 17 scenarios on desktop/mobile Chromium, including real SQLite sessions, signup/login/logout, protected navigation (categories, terminal, password, contests, Prediction-Den) and password changes across two browser contexts. Run with `.venv/bin/python -m pytest test/e2e_python/test_accounts.py`. |
 | `test/e2e_python/test_terminal.py` | Primary terminal browser coverage: Crypto/category navigation, real catalog bootstrap and retry, coin/duration/view selection, card shortcuts, historical and upcoming intervals, HUD/menu and persistent preferences with fixed browser time and provider fixtures. |
-| `test/e2e/accounts.spec.ts` | Optional TypeScript backup for the same 17 account scenarios on desktop/mobile Chromium. Run separately with `npm run test:e2e:accounts -- --retries=0 --output=test-results/e2e_typescript`. Terminal navigation is covered by the primary Python suite. |
+| `test/e2e/accounts.spec.ts` | Optional TypeScript backup for the same 17 account scenarios on desktop/mobile Chromium, including Prediction-Den as a protected path. Run separately with `npm run test:e2e:accounts -- --retries=0 --output=test-results/e2e_typescript`. Terminal navigation is covered by the primary Python suite. |
+| `test/e2e/splash.spec.ts` | Splash trademark and sky-coin field (15 coins with green/red sparks), short plus long duration chips (5/15/30/60m and 4h/12h/24h), shared `prediction-master-splash.webp` island-auth backdrop on login/signup, welcome Log in CTA, and signed-out Prediction-Den redirect. Run with `npx playwright test test/e2e/splash.spec.ts --retries=0 --output=test-results/e2e_typescript`. |
 | `test/frontend/account.test.js`, `test/frontend/auth.test.js`, `test/frontend/password.test.js` | Restored/expired sessions, ten-character HUD names with full-name tooltips, protected navigation, signup and login validation, password visibility, password changes, logout races, CSRF recovery, bounded retries, and request/body timeouts without automatic order replay. |
 | `test/frontend/bootstrap.test.js`, `test/frontend/coins.test.js`, `test/frontend/categories.test.js` | Catalog-first startup, offline/static-server failures, larger icon buttons/ticker fallback, category availability, reused price formatters across all precisions, and displayed-hour prediction markers with account/time-boundary invalidation and no stable-tick history scans. |
 | `test/frontend/btc-chart.test.js` | Minute history, candle geometry and summary arrows, current/historical-hour navigation, one-second price/UTC clock updates, digital clock midnight rollover, hourly signed dollar/percentage changes, moving time-axis geometry, stale response rejection, and quote/benchmark freshness. |
-| `test/frontend/market-detail.test.js` | Interval default, view controls and double-click shortcuts, exact interval/past-hour returns, interactive-control guards, cleared and explicit duration highlights, exact selected starts, range-history cancellation/retry, saved execution tags, summary arrows and history across durations, missing candles, minute rollover, and upcoming intervals. |
-| `test/frontend/app.test.js` | Segment selection events and popups, pending/upcoming placeholders, stable DOM writes, disconnected live comparisons, winner badges, per-prediction budgets, and pending countdowns that skip settled history and clear after settlement/logout. |
-| `test/frontend/market-model.test.js`, `test/frontend/portfolio-model.test.js` | Interval layout, Up/Down outcomes, probability and volatility calculations, cutoff rules, credit limits, payout rounding, settled P/L and numeric history sorting. |
+| `test/frontend/market-detail.test.js` | Interval default, view controls and double-click shortcuts, Interval-only long plays with Hour locked while open longs stay orderable, exact interval/past-hour returns, interactive-control guards, cleared and explicit duration highlights, exact selected starts, range-history cancellation/retry, saved execution tags, summary arrows and history across durations, missing candles, minute rollover, and upcoming intervals. |
+| `test/frontend/app.test.js` | Segment selection events and popups, pending/upcoming placeholders, Last-6 prediction-trend strip, stable DOM writes, disconnected live comparisons, winner badges, per-prediction budgets, and pending countdowns that skip settled history and clear after settlement/logout. |
+| `test/frontend/market-model.test.js`, `test/frontend/portfolio-model.test.js` | `PLAY_DURATIONS` / long-play helpers, `formatRemaining` / `formatPlayBadge`, `recentPredictionTrend`, Interval layout, Up/Down outcomes, probability and volatility calculations, cutoff rules, credit limits, payout rounding, settled P/L and numeric history sorting. |
 | `test/frontend/community.test.js`, `test/frontend/contests.test.js`, `test/frontend/sponsor.test.js`, `test/frontend/splash.test.js` | Community polling recovery, hourly score states, contest history and lookup, pending resets, safe sponsor links and absent/failed sponsor configuration, and hourly/settlement splash queue behavior. |
-| `server_test.py` | Exact-minute benchmark cache reuse, wider-window bounded recovery, malformed/truncated responses, permanent provider rejection and closed HTTP error streams, HTTP accounts, signup code, password changes, CSRF/origin/proxy/cookie rules, credit grants, idempotent predictions, settlement, health, catalog, community, protected pages and static allowlist/compression/HEAD. |
-| `contests_test.py` | Presence-based daily/hourly 10k wallet, end-of-day resets, top-10 boards, concurrent spending, reusable winnings, day/hour boundaries, daily winners, finalization, ties, history, gift-card pools and private-reference isolation. |
-| `categories_test.py` | Idempotent catalog migrations, ten-coin upgrades, custom-capacity preservation, and preservation of legacy simulated settlement sources. |
+| `server_test.py` | Exact-minute benchmark cache reuse, wider-window bounded recovery, malformed/truncated responses, permanent provider rejection and closed HTTP error streams, HTTP accounts, signup code, password changes, CSRF/origin/proxy/cookie rules, credit grants, idempotent predictions across short and long Interval windows, settlement, health, catalog, community, protected pages (including Prediction-Den) and static allowlist/compression/HEAD. |
+| `contests_test.py` | Presence-based daily/hourly 10k wallet, end-of-day resets, top-10 boards, concurrent spending, reusable winnings, day/hour boundaries, daily winners, finalization, ties, history, gift-card pools, private-reference isolation, and contest entries for 5/15/30/60m plus Interval-only 4h/12h/24h. |
+| `categories_test.py` | Idempotent catalog migrations, fifteen-coin capacity upgrades, custom-capacity preservation, and preservation of legacy simulated settlement sources. |
 | `odds_test.py` | Browser/server parity, volatility response, calibration, settlement horizon, resumable/deduplicated history downloads and closed error responses on retries/exhaustion. |
 | `live_oil_test.py`, `oilprice_api_test.py`, `weather_test.py` | Provider timestamps, exact observation boundaries, unavailable/stale/mismatched data, credential/error handling and dormant category behavior. These tests do not enable Oil or Weather trading. |
 | `performance_test.py` | Bounded HTTP concurrency, database lifecycle, constant catalog query counts, bounded finalized leaderboard reads with complete tied winners/personal ranks, history coalescing, zero provider reads for 32 parallel cached interval benchmarks, and settlement retry deduplication. |
@@ -416,8 +423,8 @@ and order execution require separate checks.
    single clicks stay selections and action buttons never invoke the shortcut.
 4. Verify black plot backgrounds in live, completed, and upcoming states in both
    themes. Hour has a white line plus green up/red down candles. Interval's line,
-   grid, and endpoint follow the duration color. Completed card backgrounds must
-   not turn the graph gray.
+   grid, and endpoint follow the duration color (including long-play sand/steel/gold).
+   Completed card backgrounds must not turn the graph gray.
 5. Check alternating red/yellow dotted time markers at the graph and card bounds
    and orange cutoffs 5 seconds before interval ends. Aligned rows share the
    graph axis; scrolled five-minute cards and the two rows of phone fifteen-minute cards use their
@@ -425,16 +432,26 @@ and order execution require separate checks.
 6. Verify both plots are 180 pixels high on desktop and 150 pixels high at
    viewport widths of 700 pixels or less. A compact 16-pixel summary row places
    green up/red down arrows beneath completed candle centers; current minutes
-   use an amber dash and missing/upcoming minutes stay neutral. Check all four
+   use an amber dash and missing/upcoming minutes stay neutral. Check short
    durations and Hour in both themes, including past/upcoming intervals and
    minute rollover. Candles, grid, chart navigation, UTC labels, and full-height
    moving time markers must remain visible and aligned.
+6a. Select each short Interval (5 / 15 / 30 / 60). Confirm the live tip still
+   advances about once per second, and that history behind that tip is not stuck
+   on one-minute steps: expect about **5-second** buckets for 5- and 15-minute
+   plays and **10-second** buckets for 30- and 60-minute plays. Long Interval
+   plays (4h / 12h / 24h) and Hour may keep minute candles. Settlement still uses
+   exact preceding-minute closes.
+6b. Select 4h, 12h and 24h. Interval stays forced on, Hour is disabled, badges
+   read `4h` / `12h` / `24h`, and an open long play remains Predict-ready when
+   feed/history readiness passes. Choosing a short duration unlocks Hour again.
 7. Compare the hourly percentage with the displayed hour's exact opening
    benchmark. Check up, down, zero, and small changes, then remove the benchmark
    or expire the quote: no stale or infinite percentage should remain.
 8. Ensure one-minute plays, the old view toolbar, and the removed trend title do
-   not reappear. History, predictions, menu navigation, themes, and rotation
-   controls remain usable.
+   not reappear. History, predictions, menu navigation (including Prediction-Den),
+   themes, and rotation controls remain usable. With settled contest history,
+   the HUD **Last 6** strip shows recent win/loss rows; with none it stays hidden.
 9. Inspect a compact segment: coin/interval/status header, prominent live/closing
    price, smaller starting price, actual percentage movement, Up/Down estimates,
    Predict/Result/Details and a short countdown footer. Live/upcoming cards omit
@@ -497,11 +514,11 @@ Run `node scripts/benchmark-market-model.cjs` for a repeatable synthetic chart
 measurement. An optional earlier module path compares outputs and timings:
 `node scripts/benchmark-market-model.cjs /path/to/earlier/market-model.js`.
 The fixture uses 1,440 candles and 3,600 recorded seconds across 5/15/30/60-minute
-intervals. Record medians and input equality; do not set a CI timing threshold
-or infer public HTTP latency from this CPU-only benchmark.
+intervals (short plays). Record medians and input equality; do not set a CI timing
+threshold or infer public HTTP latency from this CPU-only benchmark.
 
 Run `node scripts/benchmark-coin-format.cjs` for the median time to format 10,000
-prices across the default ten-coin catalog. Seven runs follow warm-up. An optional
+prices across the default fifteen-coin catalog. Seven runs follow warm-up. An optional
 earlier catalog module verifies identical strings before measuring both versions:
 
 ```bash
@@ -565,20 +582,31 @@ password succeeds. Check the link from Markets, the terminal, and the portfolio.
 
 Use a rendered browser at desktop and narrow mobile widths, in both themes:
 
-1. Open the welcome page while signed out. Confirm crypto/oil/weather artwork
-   fills the background and text/actions remain readable.
-2. Confirm the playfield image is a smaller, uncropped preview with its caption,
+1. Open the welcome page while signed out. Confirm the prediction-master splash
+   fills the background edge-to-edge, the Predict60 brand lockup reads as the
+   hero signal, and Join/Log in stay readable.
+2. Confirm fifteen sky coins with green/red spark dots drift in the open sky
+   (motion may be reduced under `prefers-reduced-motion`), and duration chips
+   show 5 / 15 / 30 / 60 plus Interval-only 4h / 12h / 24h with interval sparks.
+3. Confirm the playfield image is a smaller, uncropped preview with its caption,
    beside the welcome copy on desktop and below it on mobile. It must not cause
    horizontal scrolling or obscure signup/login actions.
-3. Sign in and open category selection. Confirm the market artwork is present,
-   the playfield preview is absent, and Crypto remains usable while Oil/Weather
-   remain coming soon.
-4. Verify keyboard focus, theme switching and signed-in redirection. Rebuild the
+4. Open login and signup. Both reuse the island-auth surface and the same
+   `prediction-master-splash.webp` backdrop. Signed-out Prediction-Den links
+   return to welcome; signed-in Prediction-Den shows the social-floor stub
+   (prediction fans hangout; no live messaging yet).
+5. Sign in and open category selection. Confirm Crypto remains usable while
+   Oil/Weather remain coming soon, and the catalog can surface up to fifteen
+   enabled coins.
+6. Verify keyboard focus, theme switching and signed-in redirection. Rebuild the
    Docker image after source edits; regenerate `dist/` with
    `python3 scripts/build-static.py` when validating the static export.
 
 Static-hosting checks cover exported presentation only; account and game flows
 require the Python API. Automated DOM tests do not replace these visual checks.
+The TypeScript splash suite (`test/e2e/splash.spec.ts`) covers trademark, sky
+coins, long-duration chips, shared auth backdrop and Den protection; run it
+alongside the unit runner when validating splash changes.
 
 ## Coin prediction outlines
 

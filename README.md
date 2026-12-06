@@ -1,6 +1,6 @@
-# Predict60 — Hourly prediction terminal
+# Predict60 — Social prediction arena
 
-Predict60 is a buildless web app for exploring hourly direction predictions with game credits. See a complete UTC hour at once: one 60-minute market, two 30-minute markets, four 15-minute markets, twelve 5-minute markets, with a live chart and prediction popups.
+Predict60 is a buildless web app for prediction fans: hourly direction plays with game credits, contests, and Prediction-Den as the community floor. See a complete UTC hour at once — one 60-minute market, two 30-minute markets, four 15-minute markets, twelve 5-minute markets — plus Interval-only 4h/12h/24h plays, a live chart and prediction popups.
 
 ![Predict60 Interval playfield with starting and live prices, percentage movement, and prediction controls](src/frontend/assets/previews/interval-playfield.png)
 
@@ -20,6 +20,7 @@ Predict60 is a buildless web app for exploring hourly direction predictions with
 - **Persistent accounts:** signup/login, password changes, 1,000 hourly contest credits, saved predictions, and automatic settlement backed by SQLite.
 - **Portfolio tracking:** pending orders, wins, losses, returns, and realized profit/loss, with committed funds shown separately.
 - **Display controls:** light/dark themes, black chart backgrounds, aligned time markers, and 60, 15, 30, and 5-minute rows on the same hourly scale. Narrow screens scroll the chart and all rows together.
+- **Prediction-Den:** social floor for prediction fans (stub today — rooms and composer reserved for live chat).
 
 ### Chart views
 

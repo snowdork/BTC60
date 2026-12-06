@@ -35,8 +35,8 @@
 }
 .welcome-sky-coins .sky-coin{
   position:absolute;display:grid;justify-items:center;gap:2px;
-  width:28px;opacity:.92;
-  filter:drop-shadow(0 2px 5px #0009);
+  width:30px;opacity:.96;
+  filter:drop-shadow(0 3px 8px #000a) drop-shadow(0 0 10px #f0d48a22);
   animation:welcome-coin-drift var(--drift-dur,9s) ease-in-out var(--drift-delay,0s) infinite;
   will-change:transform;
 }
@@ -70,8 +70,8 @@
 .welcome-sky-coins .sky-coin[data-sky="14"]{left:60%;top:38%;--drift-dur:9.8s;--drift-delay:.8s}
 .welcome-sky-coins .sky-coin[data-sky="15"]{left:78%;top:37%;--drift-dur:10.8s;--drift-delay:1.9s}
 @keyframes welcome-coin-drift{
-  0%,100%{transform:translate3d(0,0,0)}
-  50%{transform:translate3d(0,-10px,0)}
+  0%,100%{transform:translate3d(0,0,0) rotate(-2deg)}
+  50%{transform:translate3d(2px,-14px,0) rotate(3deg)}
 }
 @media(prefers-reduced-motion:reduce){
   .welcome-sky-coins .sky-coin{animation:none}
@@ -91,12 +91,12 @@
 }
 .welcome-page.title-screen:before {
   background:
-    linear-gradient(112deg, #070b12f2 0%, #070b12c8 28%, #070b1266 52%, #070b1220 100%),
-    linear-gradient(0deg, #1a0c06e8 0%, #070b1288 28%, transparent 58%),
-    radial-gradient(ellipse 48% 44% at 48% 28%, #f0d48a33, transparent 62%),
-    radial-gradient(ellipse 52% 36% at 55% 88%, #e39a7240, transparent 64%),
-    radial-gradient(ellipse 40% 30% at 18% 70%, #7ec8e322, transparent 60%),
-    url('assets/backgrounds/btc-clouds-oil-flares.webp') center top / cover no-repeat;
+    linear-gradient(108deg, #05080ef5 0%, #070b12d8 24%, #070b1288 46%, #070b1228 68%, transparent 86%),
+    linear-gradient(0deg, #140a06f0 0%, #070b12aa 22%, transparent 52%),
+    radial-gradient(ellipse 42% 36% at 62% 18%, #f0d48a44, transparent 66%),
+    radial-gradient(ellipse 48% 40% at 78% 72%, #e39a7255, transparent 68%),
+    radial-gradient(ellipse 36% 30% at 18% 58%, #7ec8e330, transparent 62%),
+    url('assets/backgrounds/prediction-master-splash.webp') center top / cover no-repeat;
 }
 .welcome-page.title-screen:after {
   content: '';
@@ -105,13 +105,15 @@
   z-index: -1;
   pointer-events: none;
   background:
-    repeating-linear-gradient(-18deg, transparent 0 18px, #ffffff04 18px 19px),
-    linear-gradient(90deg, transparent, #7ec8e30a 45%, #e39a720a 70%, #f0d48a0c);
-  animation: metal-haze 22s ease-in-out infinite alternate;
+    radial-gradient(ellipse 55% 28% at 70% 12%, #f0d48a18, transparent 70%),
+    radial-gradient(ellipse 40% 34% at 86% 78%, #e39a7222, transparent 72%),
+    repeating-linear-gradient(-16deg, transparent 0 20px, #ffffff05 20px 21px),
+    linear-gradient(90deg, transparent 10%, #7ec8e312 42%, #e39a7214 68%, #f0d48a16 88%, transparent);
+  animation: metal-haze 16s ease-in-out infinite alternate;
 }
 @keyframes metal-haze {
-  from { opacity: .45; transform: translate3d(0, 0, 0); }
-  to { opacity: .9; transform: translate3d(-1.4%, .8%, 0); }
+  from { opacity: .55; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 1; transform: translate3d(-1.8%, 1%, 0) scale(1.02); }
 }
 .title-screen .welcome-nav {
   border-bottom: 0;
@@ -298,14 +300,17 @@
 .welcome-stage .metal-ring {
   position: absolute;
   inset: 28px 18px 48px 36px;
-  border: 1px solid #f0d48a44;
+  border: 1px solid #f0d48a55;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 14px #ffffff07;
-  animation: metal-ring-breathe 9s ease-in-out infinite;
+  box-shadow:
+    inset 0 0 0 14px #ffffff08,
+    0 0 40px #f0d48a18,
+    0 0 80px #e39a7212;
+  animation: metal-ring-breathe 7.5s ease-in-out infinite;
 }
 @keyframes metal-ring-breathe {
-  0%, 100% { transform: scale(1); opacity: .85; }
-  50% { transform: scale(1.035); opacity: 1; }
+  0%, 100% { transform: scale(1); opacity: .82; }
+  50% { transform: scale(1.045); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .welcome-page.title-screen:after,
@@ -432,9 +437,9 @@ html[data-theme="light"] .welcome-page.title-screen {
 }
 html[data-theme="light"] .welcome-page.title-screen:before {
   background:
-    linear-gradient(105deg, #f7f4eef5 0%, #f7f4eed9 40%, #f7f4ee88 100%),
-    linear-gradient(0deg, #f7f4eef0, transparent 70%),
-    url('assets/backgrounds/btc-clouds-oil-flares.webp') center top / cover no-repeat;
+    linear-gradient(105deg, #f7f4eef6 0%, #f7f4eedc 36%, #f7f4ee80 100%),
+    linear-gradient(0deg, #f7f4eef0, transparent 68%),
+    url('assets/backgrounds/prediction-master-splash.webp') center top / cover no-repeat;
 }
 html[data-theme="light"] .title-screen .welcome-brand-name,
 html[data-theme="light"] .title-screen .welcome-hero-word {
@@ -532,12 +537,12 @@ body.auth-page {
 /* Match the splash sky so login/signup share the same rollout backdrop. */
 .island-auth-page:before {
   background:
-    linear-gradient(112deg, #070b12f2 0%, #070b12c8 28%, #070b1266 52%, #070b1220 100%),
-    linear-gradient(0deg, #1a0c06e8 0%, #070b1288 28%, transparent 58%),
-    radial-gradient(ellipse 48% 44% at 48% 28%, #f0d48a33, transparent 62%),
-    radial-gradient(ellipse 52% 36% at 55% 88%, #e39a7240, transparent 64%),
-    radial-gradient(ellipse 40% 30% at 18% 70%, #7ec8e322, transparent 60%),
-    url('assets/backgrounds/btc-clouds-oil-flares.webp') center top / cover no-repeat !important;
+    linear-gradient(108deg, #05080ef5 0%, #070b12d8 24%, #070b1288 46%, #070b1228 68%, transparent 86%),
+    linear-gradient(0deg, #140a06f0 0%, #070b12aa 22%, transparent 52%),
+    radial-gradient(ellipse 42% 36% at 62% 18%, #f0d48a44, transparent 66%),
+    radial-gradient(ellipse 48% 40% at 78% 72%, #e39a7255, transparent 68%),
+    radial-gradient(ellipse 36% 30% at 18% 58%, #7ec8e330, transparent 62%),
+    url('assets/backgrounds/prediction-master-splash.webp') center top / cover no-repeat !important;
 }
 .island-auth-page:after {
   background:
@@ -597,9 +602,9 @@ html[data-theme="light"] body.auth-page {
 }
 html[data-theme="light"] .island-auth-page:before {
   background:
-    linear-gradient(105deg, #f7f4eef5 0%, #f7f4eed9 40%, #f7f4ee88 100%),
-    linear-gradient(0deg, #f7f4eef0, transparent 70%),
-    url('assets/backgrounds/btc-clouds-oil-flares.webp') center top / cover no-repeat !important;
+    linear-gradient(105deg, #f7f4eef6 0%, #f7f4eedc 36%, #f7f4ee80 100%),
+    linear-gradient(0deg, #f7f4eef0, transparent 68%),
+    url('assets/backgrounds/prediction-master-splash.webp') center top / cover no-repeat !important;
 }
 html[data-theme="light"] body.auth-page .auth-card {
   background: linear-gradient(180deg, #fff, #f3f8fa 18%, #e4eef2) !important;

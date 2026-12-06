@@ -28,7 +28,7 @@ test('login and signup reuse the splash cloud backdrop', async ({ page }) => {
       const before = getComputedStyle(body, '::before').getPropertyValue('background-image');
       return before;
     });
-    expect(background).toContain('btc-clouds-oil-flares.webp');
+    expect(background).toContain('prediction-master-splash.webp');
   }
 });
 

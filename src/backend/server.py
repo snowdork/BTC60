@@ -64,6 +64,7 @@ PUBLIC_ASSETS = {
     'assets/backgrounds/tropical-markets.webp',
     'assets/backgrounds/markets-horizon.webp',
     'assets/backgrounds/btc-clouds-oil-flares.webp',
+    'assets/backgrounds/prediction-master-splash.webp',
     'assets/brand/p60-mark.svg',
     'assets/fonts/manrope-latin.woff2',
     'assets/fonts/space-grotesk-latin.woff2',

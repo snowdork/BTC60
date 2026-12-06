@@ -46,7 +46,7 @@ test('recentPredictionTrend keeps the latest six settled contest results',()=>{
 });
 
 test('long interval ids are day-relative and formatRemaining is shared',()=>{
- const {adjacentMarkets,formatRemaining,formatCountdown,formatCredits,formatPlayBadge,isPlayDuration,isLongPlay,durationPhrase,durationValueLabel,PLAY_DURATIONS,LONG_MARKET_DURATIONS}=require('../../src/frontend/market-model.js');
+ const {adjacentMarkets,formatRemaining,formatCountdown,formatCredits,formatPlayBadge,fineTrailStep,aggregateTradeTrail,isPlayDuration,isLongPlay,durationPhrase,durationValueLabel,PLAY_DURATIONS,LONG_MARKET_DURATIONS}=require('../../src/frontend/market-model.js');
  assert.deepEqual(LONG_MARKET_DURATIONS,[240,720,1440]);
  assert.deepEqual(PLAY_DURATIONS,[60,15,30,5,240,720,1440]);
  assert.equal(formatRemaining(125000),'2m 05s');
@@ -63,6 +63,25 @@ test('long interval ids are day-relative and formatRemaining is shared',()=>{
  assert.equal(isLongPlay(60),false);
  assert.equal(durationPhrase(720),'12-hour');
  assert.equal(durationValueLabel(1440),'24');
+ assert.equal(fineTrailStep(5),5000);
+ assert.equal(fineTrailStep(15),5000);
+ assert.equal(fineTrailStep(30),10000);
+ assert.equal(fineTrailStep(60),10000);
+ assert.equal(fineTrailStep(240),null);
+ assert.equal(fineTrailStep(1440),null);
+ const start=Date.UTC(2026,10,2,17,15);
+ const trades=[
+  {time:new Date(start+1200).toISOString(),price:'101.1'},
+  {time:new Date(start+4800).toISOString(),price:'101.4'},
+  {time:new Date(start+5200).toISOString(),price:'101.6'},
+  {time:new Date(start+11000).toISOString(),price:'102'},
+  {time:new Date(start-1000).toISOString(),price:'99'},
+ ];
+ assert.deepEqual(aggregateTradeTrail(trades,start,start+15000,5000),[
+  {t:start,price:101.4},
+  {t:start+5000,price:101.6},
+  {t:start+10000,price:102},
+ ]);
  const day=Date.UTC(2026,11,6),now=day+5*3600000+30000;
  const current=adjacentMarkets(240,now,now)[1];
  assert.equal(current.id,'240-1');

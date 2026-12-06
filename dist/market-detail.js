@@ -43,7 +43,7 @@
     if(!fields.has(name))fields.set(name,card.querySelector(`[data-detail-${name}]`));
     return fields.get(name);
   }
-  let historyRequest=null;
+  let historyRequest=null,tickRequest=null;
   /** Keep the prediction index aligned with the latest signed-in account snapshot. */
   function syncPredictionIndex(){
     const account=window.Predict60Account;
@@ -87,10 +87,20 @@
     }));
   }
   const /** Identify history by instrument and absolute interval, including across day boundaries. */ historyKey=m=>`${model.coin.symbol}:${model.coin.product}:${m.startsAt}:${m.endsAt}`;
-  /** Cancel superseded requests without allowing late responses to redraw another play. */
+  /** Cancel superseded candle requests without allowing late responses to redraw another play. */
   function cancelHistory(){
     if(!historyRequest)return;
     historyRequest.controller.abort();clearTimeout(historyRequest.timeout);historyRequest=null;
+  }
+  /** Cancel superseded trade-trail requests for short Interval densification. */
+  function cancelTickHistory(){
+    if(!tickRequest)return;
+    tickRequest.controller.abort();clearTimeout(tickRequest.timeout);tickRequest=null;
+  }
+  /** Drop in-flight candle and trade-trail loads together when the selected play changes. */
+  function cancelRangeLoads(){
+    cancelHistory();
+    cancelTickHistory();
   }
   /** Fetch missing candles for the selected play while keeping live quotes and orders on the live feed. */
   function ensureHistory(m,rows){
@@ -111,14 +121,65 @@
     model.loadMinuteHistory(m.startsAt-60000,end,{signal:controller.signal}).then(data=>{
       if(historyRequest!==request||controller.signal.aborted)return;
       if(!Array.isArray(data))throw Error('Invalid minute history');
-      historyCache.set(key,{rows:data,retryAt:Date.now()+30000});
+      const previous=historyCache.get(key)||{};
+      historyCache.set(key,{...previous,rows:data,retryAt:Date.now()+30000,error:false});
       if(historyCache.size>24)historyCache.delete(historyCache.keys().next().value);
     }).catch(()=>{
-      if(historyRequest===request)historyCache.set(key,{rows:cached?.rows||[],error:true,retryAt:Date.now()+15000});
+      if(historyRequest===request){
+        const previous=historyCache.get(key)||cached||{};
+        historyCache.set(key,{...previous,rows:previous.rows||[],error:true,retryAt:Date.now()+15000});
+      }
     }).finally(()=>{
       clearTimeout(request.timeout);
       if(historyRequest!==request)return;
       historyRequest=null;render();
+    });
+  }
+  /** Load 5s/10s trade buckets for short Interval plots; leave long plays on minute candles. */
+  function ensureFineTrail(m){
+    if(m.status==='queued'||model.feedMode==='demo'||typeof model.loadTradeTicks!=='function')return;
+    if(model.isLongPlay(m.minutes)||m.minutes>60)return;
+    if(['simulated','twelvedata','oilpriceapi'].includes(model.coin?.feed))return;
+    const stepMs=model.fineTrailStep(m.minutes);
+    if(!stepMs)return;
+    const key=historyKey(m),cached=historyCache.get(key),now=Date.now();
+    if(tickRequest?.key===key||cached?.ticksRetryAt>now)return;
+    const end=Math.min(m.endsAt,now);
+    if(!(end>m.startsAt))return;
+    const ticks=cached?.ticks;
+    if(Array.isArray(ticks)&&ticks.length){
+      const last=ticks[ticks.length-1]?.t;
+      if(m.status!=='open'||(Number.isFinite(last)&&last>=end-stepMs*2))return;
+    }
+    cancelTickHistory();
+    const controller=new AbortController(),request={key,controller};
+    tickRequest=request;
+    request.timeout=setTimeout(()=>controller.abort(),25000);
+    model.loadTradeTicks(m.startsAt,end,{signal:controller.signal,stepMs}).then(data=>{
+      if(tickRequest!==request||controller.signal.aborted)return;
+      if(!Array.isArray(data))throw Error('Invalid trade trail');
+      const previous=historyCache.get(key)||{};
+      historyCache.set(key,{
+        ...previous,
+        ticks:data,
+        ticksError:false,
+        ticksRetryAt:Date.now()+(m.status==='open'?10000:60000),
+      });
+      if(historyCache.size>24)historyCache.delete(historyCache.keys().next().value);
+    }).catch(()=>{
+      if(tickRequest===request){
+        const previous=historyCache.get(key)||cached||{};
+        historyCache.set(key,{
+          ...previous,
+          ticks:previous.ticks||[],
+          ticksError:true,
+          ticksRetryAt:Date.now()+15000,
+        });
+      }
+    }).finally(()=>{
+      clearTimeout(request.timeout);
+      if(tickRequest!==request)return;
+      tickRequest=null;render();
     });
   }
   /** Switch between the hourly overview and the selected play. */
@@ -160,8 +221,9 @@
     const key=historyKey(bounds),cached=historyCache.get(key);
     const candles=playCandles(cached);
     let selected=model.adjacentMarkets(minutes,anchor,now,candles)[1];
-    if(historyRequest&&historyRequest.key!==key)cancelHistory();
+    if((historyRequest&&historyRequest.key!==key)||(tickRequest&&tickRequest.key!==key))cancelRangeLoads();
     ensureHistory(selected,candles);
+    ensureFineTrail(selected);
     const selectedSettlement=selected.status==='settled'?settlementBenchmarks(selected):null;
     if(selectedSettlement)selected={...selected,strike:selectedSettlement.strike,close:selectedSettlement.close};
     intervals=[selected];
@@ -193,7 +255,8 @@
     const chance=selected.status==='open'&&(ready||model.feedMode==='demo')?model.estimateChances(selected,model.spot,now,model.volatility):null;
     const timelineLive=!model.isHistorical&&quoteFresh?{t:model.priceUpdatedAt,price:model.spot}:null;
     const benchmarks=Number.isFinite(selected.strike)?{strike:selected.strike,close:completed?selected.close:null}:null;
-    const timeline=model.minutePlot(candles,selected.startsAt,selected.endsAt,now,timelineLive,model.secondPoints,benchmarks);
+    const trail=[...(cached?.ticks||[]),...(model.secondPoints||[])];
+    const timeline=model.minutePlot(candles,selected.startsAt,selected.endsAt,now,timelineLive,trail,benchmarks);
     plotSamples=timeline.samples||[];
     plotRange=plotSamples.length&&Number.isFinite(timeline.low)&&Number.isFinite(timeline.high)
       ?{start:selected.startsAt,end:selected.endsAt,low:timeline.low,high:timeline.high}:null;
@@ -364,7 +427,7 @@
     return open[0];
   }
   window.addEventListener('coin-change',()=>{
-    cancelHistory();historyCache.clear();clearHover();
+    cancelRangeLoads();historyCache.clear();clearHover();
     const pending=pendingPlayForCoin();
     if(pending){
       const mins=Number(String(pending.market_id||'').split('-')[0])||Math.round((pending.ends_at-pending.starts_at)/60);
@@ -382,5 +445,5 @@
   window.addEventListener('btc-market-update',()=>render());
   window.addEventListener('btc-chances-update',()=>render());
   window.addEventListener('account-update',()=>{predictionSource=null;render();});
-  window.addEventListener('pagehide',()=>{cancelHistory();clearHover();});
+  window.addEventListener('pagehide',()=>{cancelRangeLoads();clearHover();});
 })();

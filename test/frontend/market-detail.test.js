@@ -402,6 +402,31 @@ test('missing interval history loads on navigation and late responses cannot rep
  assert.match(h.get('play-line').attrs.d,/^M/);
 });
 
+test('short Interval selections load a 5s/10s trade trail; long plays stay on minutes',async()=>{
+ const h=detailHarness(),tickLoads=[];
+ h.model.loadTradeTicks=(start,end,{signal,stepMs})=>new Promise(resolve=>tickLoads.push({start,end,signal,stepMs,resolve}));
+ h.events.get('btc-chances-update')();
+ assert.equal(tickLoads.length,1,'15-minute Interval requests a fine trail');
+ assert.equal(tickLoads[0].stepMs,5000);
+ assert.equal(tickLoads[0].start,h.model.displayHour+15*60000);
+ const denser=Array.from({length:20},(_,i)=>({t:tickLoads[0].start+i*5000,price:100+i*.05}));
+ tickLoads[0].resolve(denser);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.match(h.get('play-line').attrs.d,/^M/);
+ assert(h.get('play-line').attrs.d.split(/[ML]/).length>10,'trade buckets densify the Interval line');
+ h.durations[2].listeners.click();
+ await new Promise(resolve=>setImmediate(resolve));
+ const thirty=tickLoads.at(-1);
+ assert.equal(thirty.stepMs,10000,'30-minute Interval uses 10-second buckets');
+ assert.equal(thirty.signal.aborted,false);
+ const beforeLong=tickLoads.length;
+ h.durations[4].listeners.click();
+ await new Promise(resolve=>setImmediate(resolve));
+ h.events.get('btc-chances-update')();
+ assert.equal(tickLoads.length,beforeLong,'4h Interval-only plays do not fetch trade trails');
+ assert.equal(thirty.signal.aborted,true,'leaving a short play cancels its in-flight trail request');
+});
+
 test('stale prices and cutoff cannot place predictions',()=>{
  const h=detailHarness();
  h.model.feedConnection='disconnected';h.events.get('btc-chances-update')();

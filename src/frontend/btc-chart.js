@@ -176,6 +176,32 @@
     }
   }
   model.loadMinuteHistory=loadMinuteHistory;
+  /** Paginate public Coinbase trades and resample them into sub-minute Interval trail points. */
+  async function loadTradeTicks(start,end,{signal,stepMs}={}){
+    const instrument=coin;
+    if(['simulated','twelvedata','oilpriceapi'].includes(instrument.feed))return [];
+    const step=Number(stepMs)||5000;
+    if(!Number.isFinite(start)||!Number.isFinite(end)||end<start||step<=0)return [];
+    const trades=[];
+    let after=null;
+    // Bound pagination so a dense tape cannot stall Interval selection.
+    for(let page=0;page<80;page++){
+      const params=new URLSearchParams({limit:'100'});
+      if(after!=null)params.set('after',String(after));
+      const url=`https://api.exchange.coinbase.com/products/${encodeURIComponent(instrument.product)}/trades?${params}`;
+      const response=await fetch(url,{signal});
+      if(!response.ok)throw Error('Trade history unavailable');
+      const rows=await response.json();
+      if(!Array.isArray(rows)||!rows.length)break;
+      trades.push(...rows);
+      const oldest=rows[rows.length-1];
+      const oldestMs=Date.parse(oldest?.time);
+      after=oldest?.trade_id;
+      if(!Number.isFinite(oldestMs)||oldestMs<=start||rows.length<100||after==null)break;
+    }
+    return model.aggregateTradeTrail(trades,start,end,step);
+  }
+  model.loadTradeTicks=loadTradeTicks;
   /** Load exact minute benchmarks and volatility history, discarding responses for superseded hours or instruments. */ async function loadHistory() {
     if(mode!=='live'||stopped)return;
     if(fetchController)fetchController.abort();

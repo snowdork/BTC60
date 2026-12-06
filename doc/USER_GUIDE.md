@@ -59,8 +59,9 @@ In Hour view, the selected coin's icon, USD price and hourly dollar/percentage
 movement overlay the chart (no separate LIVE SPOT heading). Interval view uses
 its combined HUD for live/closing and starting prices, without a second price pane. The former Current time /
 Prediction cutoff legend below the coin controls has been removed; the graph's
-time and cutoff markers still work. Open **Menu** for history, contests, rules,
-account actions and navigation. The theme button switches light/dark mode.
+time and cutoff markers still work. Open **Menu** for history, contests,
+Prediction-Den, rules, account actions and navigation. The theme button switches
+light/dark mode.
 
 The default coins are BTC, ETH, SOL, XRP, DOGE, ADA, LTC, LINK, AVAX, and SUI.
 Coin buttons use larger icons without repeating their ticker below the image.
@@ -196,6 +197,14 @@ same rank.
 The terminal's previous-hour summary and contest pages show your standing.
 Any configured gift-card prize remains subject to organizer review; automated
 external prize delivery is not implemented.
+
+## Prediction-Den
+
+Predict60 is a social site for prediction fans. **Prediction-Den** is the
+community floor — rooms for desk chatter, coin calls, long plays and contest
+night. Open it from welcome, the terminal menu, contests or portfolio. Live chat
+is not open yet; the page is a signed-in stub and does not send or store
+messages. Guests are sent back to welcome.
 
 ## Change your password
 

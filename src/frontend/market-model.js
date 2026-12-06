@@ -35,6 +35,34 @@
   function formatPlayBadge(minutes){
     return isLongPlay(minutes)?`${Number(minutes)/60}h`:`${Number(minutes)} MIN`;
   }
+  /** Sub-minute plot step for short Interval history: 5s ≤15m, 10s for 30/60m; null for long/Hour-only. */
+  function fineTrailStep(minutes){
+    const mins=Number(minutes);
+    if(!Number.isFinite(mins)||mins<=0||isLongPlay(mins)||mins>60)return null;
+    return mins<=15?5000:10000;
+  }
+  /** Resample Coinbase-style trades into last-price buckets for Interval line density. */
+  function aggregateTradeTrail(trades,startMs,endMs,stepMs){
+    if(!Number.isFinite(startMs)||!Number.isFinite(endMs)||!Number.isFinite(stepMs)||stepMs<=0||endMs<startMs)return [];
+    const parsed=[];
+    for(const trade of trades||[]){
+      if(!trade)continue;
+      const raw=Number.isFinite(trade.t)?trade.t:Date.parse(trade.time);
+      const price=Number(trade.price);
+      if(!Number.isFinite(raw)||!Number.isFinite(price)||price<=0)continue;
+      const t=Math.floor(raw/1000)*1000;
+      if(t<startMs||t>endMs)continue;
+      parsed.push({t,price});
+    }
+    parsed.sort((a,b)=>a.t-b.t||0);
+    const byBucket=new Map();
+    for(const point of parsed){
+      const bucket=Math.floor(point.t/stepMs)*stepMs;
+      if(bucket<startMs||bucket>endMs)continue;
+      byBucket.set(bucket,point.price);
+    }
+    return [...byBucket.entries()].sort((a,b)=>a[0]-b[0]).map(([t,price])=>({t,price}));
+  }
   /** Build Starts/Ends countdown copy shared by Hour cards and Interval detail. */
   function formatCountdown({status,startsAt,endsAt,now,cutoffSeconds=BETTING_CUTOFF_MS/1000}){
     if(status==='settled')return 'Interval ended';
@@ -255,7 +283,7 @@
     return {strike:Number.isFinite(market.strike)?market.strike:null,close:Number.isFinite(market.close)?market.close:null};
   }
   const model={markets,quote,outcome,estimateChances,minuteVolatility,normalCDF,calibratedProbability,dataStatus,configure,adjacentMarkets,minutePlot,settlementBenchmarks,
-    formatRemaining,formatCountdown,formatCredits,formatPlayBadge,recentPredictionTrend,isPlayDuration,isLongPlay,durationValueLabel,durationUnitLabel,durationPhrase,
+    formatRemaining,formatCountdown,formatCredits,formatPlayBadge,fineTrailStep,aggregateTradeTrail,recentPredictionTrend,isPlayDuration,isLongPlay,durationValueLabel,durationUnitLabel,durationPhrase,
     BETTING_CUTOFF_MS,DEFAULT_MAX_PRICE_AGE_MS,MAX_FUTURE_QUOTE_SKEW_MS,MINUTE_MS,HOUR_MS,DAY_MS,MARKET_DURATIONS,LONG_MARKET_DURATIONS,PLAY_DURATIONS,
     quoteReady:false,initialBalance:10000,spot:67528.50,coin:typeof window!=='undefined'?window.PredictCoins.available[0]:null};
   if (typeof module !== 'undefined' && module.exports) module.exports=model;

@@ -24,6 +24,17 @@ function chartHarness({oil=false,live=false,spotError=false,historyError=false,t
   if(url.startsWith('/api/spot'))return spotError?{ok:false,json:async()=>({error:'Oil feed needs a Twelve Data API key on the server.'})}:{ok:true,json:async()=>({price:110.25,time:live?now-30000:now,source:live?'Twelve Data':'oil-simulation-v1'})};
   if(oil&&url.startsWith('/api/pricing-history'))return {ok:true,json:async()=>({candles:Array.from({length:90},(_,i)=>[(hour/1000)-5400+i*60,99,102,100,100+i*.01,0])})};
   if(url.startsWith('/api/pricing-history'))return new Promise(resolve=>pending.push(resolve));
+  if(String(url).includes('/trades')){
+    const query=new URL(url,'http://localhost').searchParams;
+    const after=query.get('after');
+    const startAge=after==null?0:Number(after)+1;
+    const trades=[];
+    for(let i=0;i<100;i++){
+      const ageIndex=startAge+i;
+      trades.push({time:new Date(now-ageIndex*1000).toISOString(),price:String(108+ageIndex*.01),trade_id:ageIndex,size:'0.1',side:'buy'});
+    }
+    return {ok:true,json:async()=>trades};
+  }
   if(historyError)throw new TypeError('Browser provider request failed');
   const query=new URL(url,'http://localhost').searchParams;
   const start=oil?Number(query.get('start'))*1000:Date.parse(query.get('start'));
@@ -40,6 +51,18 @@ function chartHarness({oil=false,live=false,spotError=false,historyError=false,t
  return {element,pending,model,hour,requests,events,advance(elapsed){now+=elapsed;frameStamp+=elapsed;},select(symbol){element(`coin-${symbol}`).listeners.click();},step(){now+=1000;frameStamp+=1000;timers.at(-1)();},tick(price,elapsed=0){now+=elapsed;frameStamp+=Math.max(1000,elapsed);socket.onmessage({data:JSON.stringify({type:'ticker',product_id:model.coin.product,price:String(price),time:new Date(now).toISOString()})});timers.at(-1)();}};
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
+
+test('loadTradeTicks paginates Coinbase trades into Interval buckets',async()=>{
+ const h=chartHarness();await flush();
+ const start=h.hour+15*60000,end=h.hour+20*60000;
+ const ticks=await h.model.loadTradeTicks(start,end,{stepMs:5000});
+ assert(h.requests.some(url=>String(url).includes('/products/BTC-USD/trades')));
+ assert(ticks.length>=2);
+ assert(ticks.every(p=>p.t%5000===0&&p.t>=start&&p.t<=end&&p.price>0));
+ assert.deepEqual(ticks, [...ticks].sort((a,b)=>a.t-b.t));
+ const oil=chartHarness({oil:true});await flush();
+ assert.equal((await oil.model.loadTradeTicks(start,end,{stepMs:5000})).length,0,'simulated oil skips Coinbase trade trails');
+});
 
 test('second-by-second prices survive history refreshes, coin switches and hour rollover',async()=>{
  const h=chartHarness({quote:({url,now})=>({price:url.includes('ETH-USD')?'208':'108',time:new Date(now).toISOString()})});

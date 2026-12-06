@@ -110,10 +110,15 @@ whether the data is mocked. Use current, completed, pending and upcoming plays.
   opens the exact selected absolute start, including across midnight.
 - Quotes arriving between second ticks do not retract the playhead. Returning
   to a coin/page preserves its observed trail. Valid minute backfills reconnect
-  gaps; unavailable history and incomplete candles remain unconfirmed.
+  gaps; unavailable history and incomplete candles remain unconfirmed. Short
+  Interval selections (5/15/30/60) should show ~5s or ~10s history behind the
+  1s live tip, not minute-only steps; long plays and Hour may keep minute candles.
+- Long plays (4h/12h/24h) force Interval, lock Hour, and stay Predict-ready when
+  feed readiness passes. The HUD Last-6 strip reflects settled contest results.
 - Changing data updates the UI, while an identical update causes no detail-view
   DOM mutations. Replacing account data updates saved prediction tags; logout
-  clears them. All four durations and minute/hour rollovers remain correct.
+  clears them. Short durations, long Interval plays and minute/hour rollovers
+  remain correct.
 - Stable header ticks do not rescan settled history or rewrite duration labels.
   Account events, replaced snapshots, interval starts/ends and backwards clock
   changes refresh prediction markers. Reused number formatters preserve every

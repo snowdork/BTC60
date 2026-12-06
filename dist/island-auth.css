@@ -17,24 +17,26 @@ body.island-auth-page{
   content:'';
   position:fixed;inset:0;z-index:-2;pointer-events:none;
   background:
-    linear-gradient(112deg,#070b12f2 0%,#070b12c8 28%,#070b1266 52%,#070b1220 100%),
-    linear-gradient(0deg,#1a0c06e8 0%,#070b1288 28%,transparent 58%),
-    radial-gradient(ellipse 48% 44% at 48% 28%,#f0d48a33,transparent 62%),
-    radial-gradient(ellipse 52% 36% at 55% 88%,#e39a7240,transparent 64%),
-    radial-gradient(ellipse 40% 30% at 18% 70%,#7ec8e322,transparent 60%),
-    url('assets/backgrounds/btc-clouds-oil-flares.webp') center top/cover no-repeat;
+    linear-gradient(108deg,#05080ef5 0%,#070b12d8 24%,#070b1288 46%,#070b1228 68%,transparent 86%),
+    linear-gradient(0deg,#140a06f0 0%,#070b12aa 22%,transparent 52%),
+    radial-gradient(ellipse 42% 36% at 62% 18%,#f0d48a44,transparent 66%),
+    radial-gradient(ellipse 48% 40% at 78% 72%,#e39a7255,transparent 68%),
+    radial-gradient(ellipse 36% 30% at 18% 58%,#7ec8e330,transparent 62%),
+    url('assets/backgrounds/prediction-master-splash.webp') center top/cover no-repeat;
 }
 .island-auth-page:after{
   content:'';
   position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:
-    repeating-linear-gradient(-18deg,transparent 0 18px,#ffffff04 18px 19px),
-    linear-gradient(90deg,transparent,#7ec8e30a 45%,#e39a720a 70%,#f0d48a0c);
-  animation:island-haze 18s ease-in-out infinite alternate;
+    radial-gradient(ellipse 55% 28% at 70% 12%,#f0d48a18,transparent 70%),
+    radial-gradient(ellipse 40% 34% at 86% 78%,#e39a7222,transparent 72%),
+    repeating-linear-gradient(-16deg,transparent 0 20px,#ffffff05 20px 21px),
+    linear-gradient(90deg,transparent 10%,#7ec8e312 42%,#e39a7214 68%,#f0d48a16 88%,transparent);
+  animation:island-haze 16s ease-in-out infinite alternate;
 }
 @keyframes island-haze{
-  from{opacity:.55;transform:translate3d(0,0,0)}
-  to{opacity:1;transform:translate3d(-1.2%,.6%,0)}
+  from{opacity:.55;transform:translate3d(0,0,0) scale(1)}
+  to{opacity:1;transform:translate3d(-1.8%,1%,0) scale(1.02)}
 }
 @media(prefers-reduced-motion:reduce){
   .island-auth-page:after{animation:none}
@@ -139,8 +141,8 @@ body.island-auth-page.signup-page #auth-form>[type="submit"]{margin:0}
 @media(max-width:760px){
   .island-auth-page:before{
     background:
-      linear-gradient(112deg,#070b12f0 0%,#070b12d0 45%,#070b12aa 100%),
-      url('assets/backgrounds/btc-clouds-oil-flares.webp') 45% top/cover no-repeat;
+      linear-gradient(112deg,#05080ef2 0%,#070b12d8 45%,#070b12aa 100%),
+      url('assets/backgrounds/prediction-master-splash.webp') 45% top/cover no-repeat;
   }
   body.island-auth-page .auth-nav{width:calc(100% - 24px);padding:6px 0;min-height:48px;gap:8px;flex-wrap:wrap}
   .island-auth-page .auth-nav .community-counts{display:none}

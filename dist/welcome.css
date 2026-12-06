@@ -1,6 +1,6 @@
 /* Share the market artwork across the entire sign-in journey. */
 .retro-auth-page{position:relative;isolation:isolate;background:#080f18!important;color:#f7fbff;--text:#f7fbff;--muted:#a6b6c5;--green:#78f0bc;--border:#80c5e43d;--surface:#0b1723;--raised:#142637}
-.retro-auth-page:before{content:'';position:fixed;inset:0;z-index:-2;background:linear-gradient(#050d1666,#050d16a8),url('assets/backgrounds/btc-clouds-oil-flares.webp') center/cover no-repeat;pointer-events:none}
+.retro-auth-page:before{content:'';position:fixed;inset:0;z-index:-2;background:linear-gradient(#050d1666,#050d16a8),url('assets/backgrounds/prediction-master-splash.webp') center/cover no-repeat;pointer-events:none}
 .retro-auth-page:after{content:'';position:fixed;inset:0;z-index:-1;background:repeating-linear-gradient(0deg,transparent 0px,transparent 3px,#02081425 4px);pointer-events:none}
 .retro-auth-page .auth-nav{position:relative}.retro-auth-page .brand-mark{border-radius:2px;font-family:'JetBrains Mono',monospace}.retro-auth-page .auth-nav a{color:#f0f8ff}
 .retro-auth-page .auth-card{position:relative;background:#08131ef2!important;border:1px solid #80c5e470!important;border-radius:4px;box-shadow:5px 5px 0 #0a2432,0 20px 70px #0007;backdrop-filter:blur(10px);padding-top:50px}
@@ -171,7 +171,7 @@ html[data-theme="light"] .welcome-page:before{background:linear-gradient(90deg,#
 
 /* Keep title-screen copy and controls readable over every part of the artwork. */
 .welcome-page.title-screen{--welcome-text:#ffffff;--welcome-muted:#dcecff;--welcome-accent:#bcefff;--welcome-line:#a8dfff66;--welcome-panel:#10283e;--text:var(--welcome-text);--muted:var(--welcome-muted)}
-.welcome-page.title-screen:before{background:linear-gradient(#061422c9,#061422e6),url('assets/backgrounds/btc-clouds-oil-flares.webp') center top/cover no-repeat}
+.welcome-page.title-screen:before{background:linear-gradient(#061422c9,#061422e6),url('assets/backgrounds/prediction-master-splash.webp') center top/cover no-repeat}
 .title-screen .welcome-nav{border-bottom-color:var(--welcome-line)}
 .title-screen .welcome-brand-name,.title-screen .welcome-copy h1{color:var(--welcome-text);text-shadow:0 2px 8px #0009}
 .title-screen .welcome-nav .p60-mark{filter:brightness(1.25) drop-shadow(0 2px 8px #020b15)}
@@ -188,7 +188,7 @@ html[data-theme="light"] .welcome-page:before{background:linear-gradient(90deg,#
 .title-screen .welcome-eyebrow{font-weight:700}
 .title-screen :is(a,button):focus-visible{outline-color:var(--welcome-accent);outline-offset:4px}
 html[data-theme="light"] .welcome-page.title-screen{--welcome-text:#10293e;--welcome-muted:#29485e;--welcome-accent:#07567a;--welcome-line:#254d7266;--welcome-panel:#f3f9ff}
-html[data-theme="light"] .welcome-page.title-screen:before{background:linear-gradient(#edf7ffeb,#edf7fff5),url('assets/backgrounds/btc-clouds-oil-flares.webp') center top/cover no-repeat}
+html[data-theme="light"] .welcome-page.title-screen:before{background:linear-gradient(#edf7ffeb,#edf7fff5),url('assets/backgrounds/prediction-master-splash.webp') center top/cover no-repeat}
 html[data-theme="light"] .title-screen :is(.welcome-brand-name,.welcome-copy h1){text-shadow:none}
 html[data-theme="light"] .title-screen .welcome-nav .p60-mark{filter:drop-shadow(0 1px 2px #10293e33)}
 @media(max-width:680px){

@@ -1,5 +1,10 @@
 # Predict60 design
 
+Predict60 is a social home for prediction fans: competitive Interval/Hour plays,
+contests and leaderboards, and **Prediction-Den** as the community floor where
+players talk calls, long reads and contest heat. Crypto is live first; Oil and
+Weather stay on deck. Game credits only — no real-money trading claims.
+
 ## Workspace and visual language
 
 One sticky header owns the title bar, duration selector and coin selector,
@@ -23,9 +28,14 @@ larger icons without repeated ticker text; accessible names and tooltips identif
 each coin, and a missing/failed image reveals the ticker fallback. The redundant time/cutoff legend is
 removed while its graph markers remain active. C$ denotes game credits; USD
 prices remain instrument prices. Interval is the default and
-shows one 5-, 15-, 30-, or 60-minute play. Hour shows one 60-minute card, two
-30-minute cards, four 15-minute cards, and twelve 5-minute cards. One-minute
-candles are data resolution, not a tradable duration.
+shows one play: a short 5-, 15-, 30-, or 60-minute window, or an Interval-only
+long 4-, 12-, or 24-hour window. Hour shows one 60-minute card, two
+30-minute cards, four 15-minute cards, and twelve 5-minute cards. Long plays
+never appear on the Hour grid. Selecting 4h/12h/24h forces Interval and locks
+the Hour switch until a short duration is chosen again. One-minute
+candles are Coinbase history resolution for Hour and long plays, not a
+tradable duration; short Interval plots use finer sub-minute history once
+selected (see Compact charts).
 
 Interval view places its existing detail card into one HUD above the graph,
 sharing a row between identity and Up/Down prediction controls. Identity reads
@@ -51,10 +61,19 @@ left/right arrows move by one UTC hour and Live restores the live hour.
 Both graph backgrounds stay black in either theme and across live, completed,
 and upcoming states. Hour has a white price line and green/red candles.
 Interval's line, grid, and endpoint use the duration palette: 60 purple, 30 blue,
-15 pink, and 5 amber. Alternating red/yellow dotted markers show current time;
-orange dashed markers show prediction cutoffs 5 seconds before the end. Historical views hide current
+15 pink, 5 amber, 4h warm sand, 12h cool steel, and 24h soft gold. Alternating
+red/yellow dotted markers show current time; orange dashed markers show
+prediction cutoffs 5 seconds before the end. Historical views hide current
 time markers. The theme applies to the surrounding controls and cards, not the
 black plot background.
+
+The pinned HUD includes a **Last 6** prediction-trend strip of the most recent
+settled contest results (win/loss tone, coin, compact interval badge, signed
+net). `market-model.recentPredictionTrend` builds the rows; empty history keeps
+the strip hidden. Duration badges and countdowns share
+`formatPlayBadge` / `formatRemaining` / `formatCountdown` so tickets, pending
+rows, cards and long-play clocks stay consistent (`15 MIN`, `4h`,
+`4h 1m 30s`).
 
 Hour chart and card identities use the same duration clock, coin icon and UTC
 range as Interval, without an additional ticker or duration label. Five-minute
@@ -136,16 +155,28 @@ still select the corresponding cached markers immediately.
 ## Compact charts
 
 `market-model.js` projects valid minute OHLC bars at each minute's midpoint and
-closes at minute ends. It merges those closes with observed one-second prices.
-The live endpoint uses display time so quote arrival timing does not pull the
-line backwards. Candle range checks precede OHLC validation, duplicate seconds
-are collected in a single pass, and min/max reduction avoids temporary range
-arrays. Unsorted/duplicate inputs still resolve by timestamp, with exact boundary
-closes remaining authoritative. Samples up to one minute apart stay connected, including when
-coin switches, page returns, or delayed browser timers skip second recordings.
-Minute backfills reconnect longer absences; gaps longer than a minute without
-history remain visible. No second observations are invented, and synthetic and
-incomplete data do not replace settlement candles.
+closes at minute ends. It merges those closes with observed one-second live
+prices (`secondPoints`) so the tip of an open Interval updates about once per
+second. The live endpoint uses display time so quote arrival timing does not
+pull the line backwards. Candle range checks precede OHLC validation, duplicate
+seconds are collected in a single pass, and min/max reduction avoids temporary
+range arrays. Unsorted/duplicate inputs still resolve by timestamp, with exact
+boundary closes remaining authoritative. Samples up to one minute apart stay
+connected, including when coin switches, page returns, or delayed browser
+timers skip second recordings. Minute backfills reconnect longer absences;
+gaps longer than a minute without history remain visible. No second
+observations are invented, and synthetic and incomplete data do not replace
+settlement candles.
+
+Short Interval selections (5 / 15 / 30 / 60 minutes) must not leave the trail
+behind the live tip on one-minute steps. Once that play is selected, history
+loads at sub-minute granularity: **5-second** buckets for 5- and 15-minute
+plays, **10-second** buckets for 30- and 60-minute plays. Coinbase Exchange
+public candles stop at 60-second granularity, so the fine trail is aggregated
+from public trades (last trade price in each bucket), not from inventing
+candles. Hour view and Interval-only long plays (4h / 12h / 24h) keep minute
+candles; the 1-second live tip still overlays when the feed is live. Settlement
+benchmarks remain exact preceding-minute closes regardless of plot resolution.
 
 Both views inherit `--price-chart-height` from the workspace: 180 pixels on
 desktop and 150 pixels at widths of 700 pixels or less. The Hour cursor uses
@@ -172,18 +203,33 @@ opening benchmarks leave the change unavailable.
 
 Selecting a segment highlights it and updates the ticket without changing views.
 Predict opens the review workflow for an available live interval; Result and
-Details inspect completed or upcoming intervals. The five-minute row's Now
+Details inspect completed or upcoming intervals. Open long plays use
+`dataStatus` readiness (with `allowLocked` where the detail ticket must stay
+orderable even though those windows sit off the Hour grid); they are not blocked
+merely because Hour has no matching card. The five-minute row's Now
 control scrolls to the current card and Select chooses its duration. Neither
 control changes the chart view. Historical navigation preserves the selected
 instrument and does not switch modes. Dates distinguish midnight boundaries.
 Missing candles leave affected benchmarks or results unavailable.
+
+`PLAY_DURATIONS` is `[60, 15, 30, 5, 240, 720, 1440]`;
+`LONG_MARKET_DURATIONS` is `[240, 720, 1440]`. Server quotes, contest entries and
+order validation accept the same set. A full UTC day can hold six 4h, two 12h and
+one 24h Interval play alongside the usual hourly short-play grid.
 
 Crypto is the only active category. Oil and Weather render as non-navigable
 **Coming soon** cards. Direct Oil/Weather terminal requests are redirected, and
 server-side validation rejects their orders. Oil feed adapters remain available
 for diagnostics until a verified feed can support prediction settlement.
 
-The database catalog supplies selectable coins, Coinbase products, precision, icons, and synthetic base prices. The default seed enables BTC, ETH, SOL, XRP, DOGE, ADA, LTC, LINK, AVAX and SUI. Up to ten instruments per category may be enabled. Migration 6 adds/enables the three additions once, preserves saved source mappings and respects existing custom selections. Predictions retain their original coin independently of current selection; account balance is shared across coins.
+The database catalog supplies selectable coins, Coinbase products, precision,
+icons, and synthetic base prices. The default seed enables fifteen Coinbase-
+supported instruments: BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LTC, LINK, AVAX, SUI,
+UNI, PEPE, TRUMP and WLFI. Up to fifteen instruments per category may be
+enabled (`MAX_ENABLED_INSTRUMENTS`). Catalog migrations raise capacity and
+enable the later additions once, preserve saved source mappings and respect
+existing custom selections. Predictions retain their original coin independently
+of current selection; account balance is shared across coins.
 
 ## Data and readiness
 
@@ -250,21 +296,45 @@ A worker checks due predictions every 30 seconds. Visible signed-in pages reques
 
 The terminal lists unsettled predictions with countdowns and marks account wagers on market cards. Portfolio history includes pending, awaiting settlement, wins, and losses. Realized profit/loss includes settled returns minus their costs; pending costs are shown separately. Win rate counts settled predictions only.
 
+## Splash, auth surfaces and Prediction-Den
+
+The signed-out welcome splash is a single composition: brand-first Predict60
+lockup, one hero line, short support copy, Join/Log in CTAs, and a full-bleed
+`prediction-master-splash.webp` arena sky. Fifteen drifting sky-coin marks with
+green/red spark dots sit in the open sky; duration chips show short plays plus
+Interval-only 4h / 12h / 24h with matching interval sparks. Login and signup use
+the shared `island-auth-page` surface and the same master-splash backdrop so
+auth does not introduce a second visual language. Legacy backgrounds remain in
+`src/frontend/assets/backgrounds/` for reference only.
+
+**Prediction-Den** (`prediction-den.html`) is the social hub for prediction fans:
+rooms for general desk chatter, coin calls and long-play reads, with contests and
+settled results feeding the conversation. The shipped page is still a signed-in
+stub (room list, empty thread, disabled composer) — no messages are sent or
+stored yet. Guests who open the Den URL are redirected to welcome like other
+protected pages. Nav links appear on welcome, terminal menu, contests and
+portfolio so the community floor is discoverable before live chat ships.
+Product direction: fans gather here around plays, not a generic chat product
+bolted on beside the terminal.
+
 ## Architecture and storage
 
 | Component | Responsibility |
 | --- | --- |
 | `bootstrap.js`, `coins.js` | Catalog loading, coin controls, startup errors |
-| `market-model.js` | Pure quote, estimate, volatility, readiness, and minute-plot logic |
-| `market-detail.js` | Explicit view controls, interval selection, and range-history loading |
+| `market-model.js` | Pure quote, estimate, volatility, readiness, duration helpers, prediction-trend rows, and minute-plot logic |
+| `market-detail.js` | Explicit view controls, Interval-only long plays, interval selection, minute history and short-play fine trails |
 | `minute-trend.js` | Shared candle-aligned summary arrows with cached DOM updates |
 | `segment-card.js` | Shared interval cards and observed price-movement labels |
-| `app.js` | Market selection, ticket, live review, wager displays |
-| `btc-chart.js` | Feed, candle history, chart, UTC market lifecycle |
+| `app.js` | Market selection, ticket, live review, Last-6 trend, wager displays |
+| `btc-chart.js` | Feed, candle history, Coinbase trade-tick trail loader, chart, UTC market lifecycle |
 | `account.js`, `auth.js`, `password.js` | Session/account API, authentication UI, and password changes |
 | `portfolio.js`, `portfolio-model.js` | Account history, filters, summary calculations |
+| `splash.js` / `splash.css` | Hourly grant and settlement splash overlays |
+| `metal.css`, welcome/auth HTML | Competitive splash stage, sky coins, island auth backdrop |
+| `prediction-den.html` / `prediction-den.css` | Social floor stub for prediction fans (no messaging yet) |
 | `theme.js`, shared CSS | Persisted theme and responsive presentation |
-| `src/backend/server.py` | Static serving, catalog/account API, orders, settlements |
+| `src/backend/server.py` | Static serving, catalog/account API, orders, settlements, protected Den |
 | `scripts/database.py` | Explicit initialization, status, backup, reset |
 
 SQLite stores users, hashed sessions, predictions, settlements, coins, and migration versions. Each player receives 10,000 contest credits per GMT day, plus 10,000 more the first time they play in a GMT hour. Unused credits reset at 00:00 GMT. Hourly and daily contests finalize after all entries settle. Passwords use salted scrypt; sessions use HttpOnly/SameSite cookies and CSRF tokens. Account data persists across browser sessions and server restarts. Local storage holds presentation preferences rather than balances or saved orders.

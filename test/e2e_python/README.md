@@ -68,10 +68,12 @@ It does not invoke either browser suite. The TypeScript backup is run separately
 when needed.
 
 `test_terminal.py` covers entry through Crypto, dormant Oil/Weather categories,
-the player HUD and clocks, coin preference persistence, all four play durations,
-Interval/Hour switching, single/double-click card navigation, completed/upcoming
-intervals, previous-hour history and return to Live, theme persistence, the
-navigation menu, and recovery after catalog failure.
+the player HUD and clocks, coin preference persistence, short Hour-grid
+durations, Interval/Hour switching, single/double-click card navigation,
+completed/upcoming intervals, previous-hour history and return to Live, theme
+persistence, the navigation menu, and recovery after catalog failure.
+Interval-only long plays, splash sky coins and Prediction-Den chrome are covered
+by frontend unit tests and `test/e2e/splash.spec.ts` (see the test guide).
 
 `market_data.py` supplies fixed Coinbase-style ticker, candle, pricing-history
 and WebSocket responses. Accounts and the coin catalog continue to use the real
