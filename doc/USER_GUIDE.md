@@ -42,7 +42,9 @@ files alone cannot provide accounts, live orders, or settlement.
 ## Read the terminal
 
 One integrated, pinned HUD contains the title bar, time intervals and coin
-selector. It groups the Predict60 title, one illuminated player/coin
+selector. The P60 mark has a red down arrow on the left and a green up arrow on
+the right; the **PREDICT 60** caption beneath it cycles its letters between red
+and green. The title bar groups that logo, one illuminated player/coin
 readout, view controls, local/UTC clocks, and account menu. The mini readout
 combines your name and C$ balance with a steady glow, without flashing. The player name displays at most ten
 characters; hover it to see the full saved name. The **C$** balance is your
@@ -53,8 +55,13 @@ browse a historical chart. Fixed-width digital digits update without a clock
 icon, flip animations or layout shifts. The layout wraps into multiple rows
 on smaller screens.
 
-Use **Interval / Hour** in the HUD to choose your view. Choose a coin and
-5-, 15-, 30-, or 60-minute play using the controls within the same pinned HUD.
+Use **Interval / Hour** in the HUD to choose your view. Choose a coin and a
+5-, 15-, 30- or 60-minute play, or an Interval-only 4-, 12- or 24-hour play,
+using the controls within the same pinned HUD. On wide screens the interval
+timers and coin tiles share one compact row; narrower screens place the timers
+above the coins, and all seven timers stay on one line on a phone. The selected
+timer has a bold, glowing full-circle ring; green/red rings mark intervals where
+you have saved Up/Down predictions.
 In Hour view, the selected coin's icon, USD price and hourly dollar/percentage
 movement overlay the chart (no separate LIVE SPOT heading). Interval view uses
 its combined HUD for live/closing and starting prices, without a second price pane. The former Current time /
@@ -64,9 +71,9 @@ Prediction-Den, rules, account actions and navigation. The theme button switches
 light/dark mode.
 
 The default coins are BTC, ETH, SOL, XRP, DOGE, ADA, LTC, LINK, AVAX, and SUI.
-Coin buttons use larger icons without repeating their ticker below the image.
-Hover for the full coin name; screen readers also announce it. If an image cannot
-load, its ticker appears instead.
+Each coin tile shows its icon with the ticker beneath. Hover for the full coin
+name; screen readers also announce it. If an image cannot load, its ticker
+appears instead.
 
 Each compact segment contains:
 
@@ -77,7 +84,7 @@ Each compact segment contains:
 | Starting price | The exact opening benchmark used to determine the result. |
 | Change from start | Actual price movement relative to that benchmark. |
 | Up % / Down % | Model estimates for the interval outcome, separate from actual price movement. |
-| Predict / Result / Details | Review an open play, inspect its result, or view an upcoming play. |
+| Predict / Result / Details | Open the Predict pane for an open play, inspect its result, or view an upcoming play. |
 | Countdown | Time until the interval opens or ends; betting closes five seconds before its end. |
 
 The live/closing price is prominent; the starting price is smaller. Up is green,
@@ -91,7 +98,7 @@ Completed Hour cards omit the countdown footer; their **COMPLETED** badge shows
 that the interval has ended.
 
 **Outcome estimates and purchase quotes are different values.** The Up/Down
-percentages estimate outcomes from price, time and volatility. The order review
+percentages estimate outcomes from price, time and volatility. The Predict pane
 shows the actual contract quote and possible return. Do not infer your execution
 price from a displayed probability.
 
@@ -104,16 +111,25 @@ history remains visible, while stale or incomplete data blocks new predictions.
 **Interval** is the default. Its HUD starts with the selected duration clock,
 then the coin icon and exact UTC range. It also contains Up/Down percentage buttons, prediction action,
 prices, countdown and saved bets. There is no separate lower interval pane.
-Live/closing price, starting price and actual percentage movement share one
-price block. The countdown is beside the UTC range, wrapping beneath it on
-smaller screens.
+For a live play, one bold line reads `UTC range · Ends in … · Start $… · Now $…
+· ±%`: the countdown, starting price, current price and actual percentage
+movement sit beside the time, wrapping on smaller screens.
+
+Each prediction on the interval has its own tag, green for Up and red for Down,
+such as `↑ Up · 25.00 @ 62%`; predictions on both sides are never merged into a
+single summary. A settled prediction keeps its tag and adds **Won** or **Lost**,
+with the outline turning green for a win and red for a loss. Hover a tag, or focus it with the keyboard, to see its side,
+stake, share price, shares, payout and profit if correct, starting price and
+placement time. The **Last 6** strip under the graph lists your six most recent
+settled predictions, and **Active predictions** lists pending ones; both show
+each prediction's up/down percentage move in the chip and its tooltip.
 Finished intervals show **COMPLETED** in green for an Up result or red for Down,
 matching Hour view. Missing settlement candles show a neutral **PENDING** badge.
 The completed result shows the winning direction and percentage change in green
 or red. The starting price appears before the closing price, with a large
 percentage and winning direction on the right (wrapping below on narrow screens).
-The Up/Down buttons open review with that direction selected; they never place
-an order by themselves. The selected play’s price history appears below it.
+The Up/Down buttons open the Predict pane with that direction selected; they
+never place an order by themselves. The selected play’s price history appears below it.
 Use the graph arrows to move by one interval; **Live** resumes the current
 play. Changing duration or coin keeps the chosen view.
 
@@ -146,17 +162,26 @@ history is never replaced with invented observations or settlement values.
 ## Make a prediction
 
 1. Choose an open play with a fresh price and starting benchmark.
-2. Use **Predict** to open its ticket, or tap **Up % / Down %** to preselect a
-   direction. These buttons open a review; they do not immediately place an order.
-3. Enter at least **1 credit**, within your available balance (daily grant plus
-   any unlocked hourly grants and settled winnings).
-4. Check the side, interval, contract quote, shares, cost, possible return and
-   potential profit. The review remains live as the market changes.
-5. Confirm before the final five seconds. Check the saved prediction for its
-   executed terms.
+2. Use **Predict** to open the Predict pane, or tap **Up % / Down %** to preselect
+   a direction. The pane header shows the coin and interval icons beside
+   **Predict**, with the UTC range beneath. Opening the pane never places an order.
+3. Choose **Up** or **Down**. Until you enter an amount, the credits field
+   flashes to prompt you.
+4. Enter at least **1 credit**, or tap **1**, **10**, **100**, **1000** or **MAX**.
+   Presets above your balance are hidden. **Shares available** shows your
+   available balance (daily grant plus any unlocked hourly grants and settled
+   winnings).
+5. Check the contract quote, shares, cost, possible return and potential profit;
+   they stay live as the market changes.
+6. Press the green **PREDICT UP · 62%** or red **PREDICT DOWN · 38%** button
+   (the percentage is the live estimate for your side) before the final five
+   seconds. The order is placed immediately; there is no separate review step.
+   Each placed prediction appears as its own green/red tag in the pane with its
+   credits and share price. If the server rejects the order, the reason appears
+   beneath the button and nothing is placed.
 
-The server validates the current market again at confirmation. The executed
-contract count and return can differ from an earlier review. If a submission
+The server validates the current market again when you press the button. The
+executed contract count and return can differ slightly from the quote shown. If a submission
 times out, refresh your account/history before retrying an uncertain order;
 network retries are not proof that a new order is needed.
 

@@ -96,18 +96,61 @@
     const percent=`${movement.percent>=0?'+':'−'}${movementFormatter.format(Math.abs(movement.percent))}%`;
     return {text:`${money} · ${percent}`,direction:movement.direction,label:`Live price ${money} (${percent}) versus starting benchmark`};
   }
-  /** Compact HUD copy for the player's open bets on this exact interval. */
-  function yourBetSummary(selected){
-    const pending=predictionsFor(selected).filter(p=>p.settled_at==null);
-    if(!pending.length)return null;
-    const sides=new Set(pending.map(p=>p.side));
-    const total=pending.reduce((sum,p)=>sum+(Number.isFinite(p.cost_cents)?p.cost_cents:0),0)/100;
-    const sideLabel=sides.size===1?(pending[0].side==='up'?'↑ Up':'↓ Down'):'Mixed';
-    const direction=sides.size===1?pending[0].side:'mixed';
-    const stake=creditFormatter.format(total);
-    const fill=pending.length===1&&Number.isFinite(pending[0].cents)?` @ ${pending[0].cents}%`:'';
-    const count=pending.length===1?'':` · ${pending.length} bets`;
-    return {text:`Your bet · ${sideLabel} · ${stake} credits${fill}${count}`,direction,title:`You have ${pending.length} open prediction${pending.length===1?'':'s'} on this interval`};
+  /** Hover detail rows for one saved prediction. */
+  function betDetails(p){
+    const /** Format a credit amount or a missing-data placeholder. */ credits=value=>Number.isFinite(value)?`${creditFormatter.format(value)} credits`:'—';
+    const stake=Number.isFinite(p.cost_cents)?p.cost_cents/100:NaN;
+    const shares=Number.isFinite(p.cost_cents)&&p.cents>0?p.cost_cents/p.cents:NaN;
+    const placed=Number.isFinite(p.created_at)?new Date(p.created_at*1000).toISOString().slice(11,19)+' UTC':'—';
+    const rows=[
+      ['Prediction',p.side==='up'?'↑ Up':'↓ Down'],
+      ['Stake',credits(stake)],
+      ['Share price',Number.isFinite(p.cents)?`${p.cents}% · ${(p.cents/100).toFixed(2)} credits`:'—'],
+      ['Shares',Number.isFinite(shares)?creditFormatter.format(shares):'—'],
+      ['Pays if correct',Number.isFinite(shares)?`${credits(shares)} · +${creditFormatter.format(shares-stake)}`:'—'],
+      ['Start price',price(p.strike)],
+      ['Placed',placed]
+    ];
+    if(p.settled_at!=null){
+      const won=p.outcome===p.side;
+      rows.splice(1,0,['Result',won?'Won':'Lost']);
+      if(Number.isFinite(p.close_price))rows.push(['Close',price(p.close_price)]);
+      if(Number.isFinite(p.payout_cents))rows.push(['Returned',credits(p.payout_cents/100)]);
+    }
+    return rows;
+  }
+  /** One HUD tag per prediction on this exact interval. Settled tags outline Won or Lost. */
+  function renderYourBets(selected,container){
+    const saved=predictionsFor(selected);
+    set(container,'hidden',!saved.length);
+    const signature=JSON.stringify(saved.map(p=>[p.id,p.side,p.cost_cents,p.cents,p.strike,p.created_at,p.settled_at,p.outcome,p.payout_cents,p.close_price]));
+    if(container.dataset.signature!==signature){
+      container.dataset.signature=signature;
+      container.replaceChildren(...saved.map(p=>{
+        const up=p.side==='up',settled=p.settled_at!=null,won=settled&&p.outcome===p.side,details=betDetails(p);
+        const amount=Number.isFinite(p.cost_cents)?creditFormatter.format(p.cost_cents/100):'—';
+        const tag=document.createElement('span'),label=document.createElement('span'),tip=document.createElement('span');
+        tag.className=`play-bet-tag ${up?'up':'down'}${settled?won?' won':' lost':''}`;
+        tag.setAttribute('role','listitem');
+        tag.setAttribute('tabindex','0');
+        tag.setAttribute('aria-label',details.map(([key,value])=>`${key}: ${value}`).join(', '));
+        label.className='play-bet-label';
+        label.textContent=`${up?'↑ Up':'↓ Down'} · ${amount} @ ${Number.isFinite(p.cents)?p.cents:'—'}%${settled?won?' · Won':' · Lost':''}`;
+        tip.className='play-bet-tip';
+        tip.setAttribute('aria-hidden','true');
+        tip.replaceChildren(...details.map(([key,value])=>{
+          const row=document.createElement('span'),name=document.createElement('span'),detail=document.createElement('b');
+          row.className='play-bet-tip-row';
+          name.textContent=key;detail.textContent=value;
+          row.replaceChildren(name,detail);
+          return row;
+        }));
+        tag.replaceChildren(label,tip);
+        return tag;
+      }));
+    }
+    const pending=saved.filter(p=>p.settled_at==null),sides=new Set(pending.map(p=>p.side));
+    return sides.size===1?pending[0].side:'';
   }
   /** Closing urgency for the live interval: amber in the last 30s, locked in the final 5s. */
   function intervalUrgency(selected,now){
@@ -376,7 +419,8 @@
     set($('play-cursor').style,'left',`${cursor/10}%`);
     set($('play-cutoff').style,'left',`${100-5/(minutes*60)*100}%`);
     const completedResult=completed?model.outcome(selected.strike,selected.close):null;
-    set($('play-now-label'),'textContent',completed?'COMPLETED':state==='pending'?'PENDING':state==='live'?'LIVE · NOW':'UPCOMING');
+    set($('play-now-label'),'textContent',completed?'COMPLETED':state==='pending'?'PENDING':state==='live'?'':'UPCOMING');
+    set($('play-now-label'),'hidden',state==='live');
     set($('play-now-label'),'className',completed?`badge ${completedResult==='up'?'green':'red'}`:state==='pending'?'badge neutral':'');
     const wall=Date.now();
     const urgency=intervalUrgency(selected,Math.max(now,wall));
@@ -388,14 +432,9 @@
     set($('play-chart-empty'),'textContent',selected.status==='queued'?'Chart begins when this play opens':historyRequest?.key===key?'Loading selected interval…':cached?.error?'Minute history unavailable · retrying automatically':'No minute candles available for this interval');
     const times=`<span>${selected.start}</span><span>${selected.end}</span>`;
     if($('play-times').innerHTML!==times)$('play-times').innerHTML=times;
-    const yourBet=yourBetSummary(selected);
-    const yourBetNode=$('play-your-bet');
-    set(yourBetNode,'hidden',!yourBet);
-    set(yourBetNode,'textContent',yourBet?.text||'');
-    set(yourBetNode,'title',yourBet?.title||'');
-    set(yourBetNode.dataset,'direction',yourBet?.direction||'');
+    const yourSide=renderYourBets(selected,$('play-your-bet'));
     const chartFrame=$('play-chart-frame')||$('play-chart')?.parentElement;
-    if(chartFrame?.dataset)set(chartFrame.dataset,'yourSide',yourBet?.direction==='up'||yourBet?.direction==='down'?yourBet.direction:'');
+    if(chartFrame?.dataset)set(chartFrame.dataset,'yourSide',yourSide);
     $('detail-cards').querySelectorAll('[data-detail-index]').forEach((card,index)=>{
       const m=intervals[index],/** Find an indexed field within one interval card. */ get=selector=>field(card,selector),queued=m.status==='queued',closed=m.status==='settled';
       const live=!model.isHistorical&&!closed&&!queued&&fresh?{t:model.priceUpdatedAt,price:model.spot}:null;
@@ -422,6 +461,13 @@
       set(vsNode,'textContent',vs?.text||'');
       set(vsNode,'title',vs?.label||'');
       set(vsNode.dataset,'direction',vs?.direction||'');
+      const startNode=$('play-start-price'),nowNode=$('play-now-price');
+      set(startNode,'hidden',queued||!Number.isFinite(m.strike));
+      set($('play-start-value'),'textContent',price(m.strike));
+      set(nowNode,'hidden',!Number.isFinite(displayedPrice));
+      set($('play-now-text'),'textContent',closed?'Close':'Now');
+      set($('play-now-value'),'textContent',price(displayedPrice));
+      set(nowNode.dataset,'direction',vs?.direction||'');
       set(get('summary'),'hidden',!!chance&&!closed);
       set(get('summary'),'textContent',queued?'Benchmark is set when this interval opens.':result?`${result==='up'?'↑ Up':'↓ Down'} wins`:closed?'Awaiting exact settlement candles':'Waiting for fresh price and benchmark data');
       set(get('movement'),'hidden',!movement);
@@ -430,7 +476,7 @@
       set(get('result').style,'color',result==='up'?'var(--green)':result==='down'?'var(--red)':'var(--muted)');
       const action=get('action');set(action,'hidden',false);
       // Open the prediction ticket on click; only the final cutoff blocks Up/Down/Predict.
-      // Feed/history/quote readiness still gates Review/Confirm inside the dialog.
+      // Feed/history/quote readiness still gates the Predict button inside the dialog.
       const order=model.dataStatus(model,m,Date.now());
       const locked=!closed&&!queued&&Number.isFinite(m.endsAt)&&wall>=m.endsAt-model.BETTING_CUTOFF_MS;
       const urgencyHint=urgency==='locked'?'Betting closed · final 5 seconds':urgency==='closing'?'Closing soon · final 30 seconds':'';

@@ -87,8 +87,8 @@ below can run without Node.js.
 ## Python Playwright browser tests
 
 `test/e2e_python/` is the primary browser suite for development and release
-validation. It covers 17 account and 13 terminal-navigation scenarios on desktop
-Chromium and emulated Pixel 7, totaling 60 checks. It uses pytest-playwright and
+validation. It covers 18 account and 14 terminal scenarios on desktop
+Chromium and emulated Pixel 7, totaling 64 checks. It uses pytest-playwright and
 the synchronous Python API. Install and run it without npm:
 
 ```bash
@@ -225,16 +225,16 @@ live feed.
 
 | Suite files | Coverage |
 | --- | --- |
-| `test/e2e_python/test_accounts.py` | Primary account browser coverage: 17 scenarios on desktop/mobile Chromium, including real SQLite sessions, signup/login/logout, protected navigation (categories, terminal, password, contests, Prediction-Den) and password changes across two browser contexts. Run with `.venv/bin/python -m pytest test/e2e_python/test_accounts.py`. |
-| `test/e2e_python/test_terminal.py` | Primary terminal browser coverage: Crypto/category navigation, real catalog bootstrap and retry, coin/duration/view selection, card shortcuts, historical and upcoming intervals, HUD/menu and persistent preferences with fixed browser time and provider fixtures. |
+| `test/e2e_python/test_accounts.py` | Primary account browser coverage: 18 scenarios on desktop/mobile Chromium, including real SQLite sessions, signup/login/logout, protected navigation (categories, terminal, password, contests, Prediction-Den) and password changes across two browser contexts. Run with `.venv/bin/python -m pytest test/e2e_python/test_accounts.py`. |
+| `test/e2e_python/test_terminal.py` | Primary terminal browser coverage: Crypto/category navigation, real catalog bootstrap and retry, coin/duration/view selection, card shortcuts, historical and upcoming intervals, the Predict pane up to submission (balance line, stake presets, credits-field prompt, side-percentage button), HUD/menu and persistent preferences with fixed browser time and provider fixtures. |
 | `test/e2e/accounts.spec.ts` | Optional TypeScript backup for the same 17 account scenarios on desktop/mobile Chromium, including Prediction-Den as a protected path. Run separately with `npm run test:e2e:accounts -- --retries=0 --output=test-results/e2e_typescript`. Terminal navigation is covered by the primary Python suite. |
-| `test/e2e/splash.spec.ts` | Splash trademark and sky-coin field (15 coins with green/red sparks), short plus long duration chips (5/15/30/60m and 4h/12h/24h), shared `prediction-master-splash.webp` island-auth backdrop on login/signup, welcome Log in CTA, and signed-out Prediction-Den redirect. Run with `npx playwright test test/e2e/splash.spec.ts --retries=0 --output=test-results/e2e_typescript`. |
+| `test/e2e/splash.spec.ts` | Splash trademark and sky-coin field (14 coins with green/red sparks), short plus long duration chips (5/15/30/60m and 4h/12h/24h), shared `prediction-master-splash.webp` island-auth backdrop on login/signup, welcome Log in CTA, and signed-out Prediction-Den redirect. Run with `npx playwright test test/e2e/splash.spec.ts --retries=0 --output=test-results/e2e_typescript`. |
 | `test/frontend/account.test.js`, `test/frontend/auth.test.js`, `test/frontend/password.test.js` | Restored/expired sessions, ten-character HUD names with full-name tooltips, protected navigation, signup and login validation, password visibility, password changes, logout races, CSRF recovery, bounded retries, and request/body timeouts without automatic order replay. |
 | `test/frontend/bootstrap.test.js`, `test/frontend/coins.test.js`, `test/frontend/categories.test.js` | Catalog-first startup, offline/static-server failures, larger icon buttons/ticker fallback, category availability, reused price formatters across all precisions, and displayed-hour prediction markers with account/time-boundary invalidation and no stable-tick history scans. |
 | `test/frontend/btc-chart.test.js` | Minute history, candle geometry and summary arrows, current/historical-hour navigation, one-second price/UTC clock updates, digital clock midnight rollover, hourly signed dollar/percentage changes, moving time-axis geometry, stale response rejection, and quote/benchmark freshness. |
-| `test/frontend/market-detail.test.js` | Interval default, view controls and double-click shortcuts, Interval-only long plays with Hour locked while open longs stay orderable, exact interval/past-hour returns, interactive-control guards, cleared and explicit duration highlights, exact selected starts, range-history cancellation/retry, saved execution tags, summary arrows and history across durations, missing candles, minute rollover, and upcoming intervals. |
-| `test/frontend/app.test.js` | Segment selection events and popups, pending/upcoming placeholders, Last-6 prediction-trend strip, stable DOM writes, disconnected live comparisons, winner badges, per-prediction budgets, and pending countdowns that skip settled history and clear after settlement/logout. |
-| `test/frontend/market-model.test.js`, `test/frontend/portfolio-model.test.js` | `PLAY_DURATIONS` / long-play helpers, `formatRemaining` / `formatPlayBadge`, `recentPredictionTrend`, Interval layout, Up/Down outcomes, probability and volatility calculations, cutoff rules, credit limits, payout rounding, settled P/L and numeric history sorting. |
+| `test/frontend/market-detail.test.js` | Interval default, view controls and double-click shortcuts, Interval-only long plays with Hour locked while open longs stay orderable, exact interval/past-hour returns, interactive-control guards, cleared and explicit duration highlights, exact selected starts, range-history cancellation/retry, saved execution tags, one HUD tag per open prediction (no combined Mixed summary) with hover/focus details, start/now prices on the time row, summary arrows and history across durations, missing candles, minute rollover, and upcoming intervals. |
+| `test/frontend/app.test.js` | Segment selection events and popups, single-step Predict Now (double-submit guard, server errors kept in the pane, 5-second cutoff), `PREDICT UP · 55%` / `PREDICT DOWN · 45%` button labels, pending/upcoming placeholders, Last-6 prediction-trend strip and active-prediction chips with up/down % moves, stable DOM writes, disconnected live comparisons, winner badges, per-prediction budgets, and pending countdowns that skip settled history and clear after settlement/logout. |
+| `test/frontend/market-model.test.js`, `test/frontend/portfolio-model.test.js` | `PLAY_DURATIONS` / long-play helpers, `formatRemaining` / `formatPlayBadge`, `recentPredictionTrend` (with start/close prices), 1/10/100/1000 stake presets limited by balance, Interval layout, Up/Down outcomes, probability and volatility calculations, cutoff rules, credit limits, payout rounding, settled P/L and numeric history sorting. |
 | `test/frontend/community.test.js`, `test/frontend/contests.test.js`, `test/frontend/sponsor.test.js`, `test/frontend/splash.test.js` | Community polling recovery, hourly score states, contest history and lookup, pending resets, safe sponsor links and absent/failed sponsor configuration, and hourly/settlement splash queue behavior. |
 | `server_test.py` | Exact-minute benchmark cache reuse, wider-window bounded recovery, malformed/truncated responses, permanent provider rejection and closed HTTP error streams, HTTP accounts, signup code, password changes, CSRF/origin/proxy/cookie rules, credit grants, idempotent predictions across short and long Interval windows, settlement, health, catalog, community, protected pages (including Prediction-Den) and static allowlist/compression/HEAD. |
 | `contests_test.py` | Presence-based daily/hourly 10k wallet, end-of-day resets, top-10 boards, concurrent spending, reusable winnings, day/hour boundaries, daily winners, finalization, ties, history, gift-card pools, private-reference isolation, and contest entries for 5/15/30/60m plus Interval-only 4h/12h/24h. |
@@ -408,7 +408,9 @@ fixtures establish layout and interaction behavior; live provider availability
 and order execution require separate checks.
 
 1. Reload the terminal. The title bar reads **Interval | Hour**, with Interval
-   selected. Confirm the small Predict60 label below P60, coin icon beside the
+   selected. Confirm the P60 mark (red down arrow left, green up arrow right,
+   red/green dots above and below) and the **PREDICT 60** caption whose letters
+   cycle red/green (static alternation under reduced motion), coin icon beside the
    price, signed hourly dollar/percentage movement, and a single credits value.
    Switching coins must update the icon and price without overlapping controls.
 2. Select Hour. No duration button or segment should remain highlighted. Choose
@@ -460,6 +462,28 @@ and order execution require separate checks.
    Both the main Predict action and direction shortcuts must disable on stale
    data, disconnect, pause, or the final five seconds; result/details actions
    remain inspectable.
+10. Check the selector: time intervals and coins form one compact row on wide
+   screens and stack (timers above coin tiles) below 1000 pixels; all seven
+   timers stay on one line at 390 pixels. The selected timer has a bold glowing
+   full-circle ring outside any red/green prediction ring. No "Crypto desk USD"
+   label appears.
+11. In Interval, the time row reads `UTC range · Ends in … · Start $… · Now $… ·
+   ±%` on one line in the same bold font, with no **LIVE · NOW** label. Place
+   two predictions on opposite sides: each gets its own green/red HUD tag
+   (`↑ Up · 25.00 @ 62%`), never a combined **Mixed** pill. On a completed
+   interval the same tags remain, reading **Won** or **Lost** with a green or red
+   outline. Hover or tab to a tag
+   to see side, stake, share price, shares, payout/profit, start price and placed
+   time. The Last 6 strip sits under the graph; it and the Active predictions
+   chips show each prediction's up/down % move in the chip and tooltip.
+12. Open the Predict pane. The header shows the coin and interval icons beside
+   **Predict** with the UTC range beneath; no source/rule text. **Shares
+   available:** shows the balance in bold. Presets read 1, 10, 100, 1000 and MAX,
+   hiding amounts above the balance. Choosing Up or Down with no amount flashes
+   only the credits field (not the presets) until a valid amount is entered.
+   The button reads `PREDICT UP · 62%` (green) or `PREDICT DOWN · 38%` (red) and
+   places the order directly, with no review step; placed predictions appear as
+   green/red tags in the pane. Server errors stay in the pane beneath the button.
 
 ## Contest and sponsor acceptance checks
 
@@ -583,9 +607,10 @@ password succeeds. Check the link from Markets, the terminal, and the portfolio.
 Use a rendered browser at desktop and narrow mobile widths, in both themes:
 
 1. Open the welcome page while signed out. Confirm the prediction-master splash
-   fills the background edge-to-edge, the Predict60 brand lockup reads as the
-   hero signal, and Join/Log in stay readable.
-2. Confirm fifteen sky coins with green/red spark dots drift in the open sky
+   fills the background edge-to-edge and the outlined P60 / PREDICT 60 lockup is
+   the only logo (no header logo, no "Prediction master class" line). The header
+   keeps its links right-aligned, and Join/Log in stay readable.
+2. Confirm fourteen sky coins with green/red spark dots drift in the open sky
    (motion may be reduced under `prefers-reduced-motion`), and duration chips
    show 5 / 15 / 30 / 60 plus Interval-only 4h / 12h / 24h with interval sparks.
 3. Confirm the playfield image is a smaller, uncropped preview with its caption,

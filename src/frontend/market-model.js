@@ -101,18 +101,11 @@
     }
     return `${Math.floor(total/60)}:${String(total%60).padStart(2,'0')}`;
   }
-  const DEFAULT_STAKE_PRESETS=[10,100,1000,10000];
-  /** Ticket stake chips: default ladder above 10k, otherwise scale down to the spendable balance. */
+  const DEFAULT_STAKE_PRESETS=[1,10,100,1000];
+  /** Ticket stake chips: the fixed 1/10/100/1000 ladder, keeping only amounts the spendable balance covers. */
   function stakePresets(available){
-    const budget=Math.floor(Math.max(0,Number(available)||0));
-    if(budget>10000)return DEFAULT_STAKE_PRESETS.slice();
-    if(budget<1)return [];
-    const scale=budget/10000;
-    const values=DEFAULT_STAKE_PRESETS.map((value,index)=>{
-      if(index===DEFAULT_STAKE_PRESETS.length-1)return budget;
-      return Math.max(1,Math.floor(value*scale));
-    });
-    return [...new Set(values)].filter(value=>value>=1&&value<=budget).sort((a,b)=>a-b);
+    const budget=Math.max(0,Number(available)||0);
+    return DEFAULT_STAKE_PRESETS.filter(value=>value<=budget);
   }
   /** Build the latest settled contest results for the HUD win/loss trend strip. */
   function recentPredictionTrend(predictions,{limit=6}={}){
@@ -125,7 +118,7 @@
         const won=p.outcome===p.side;
         const netCents=won?(Number(p.payout_cents)||0)-p.cost_cents:-p.cost_cents;
         return {
-          id:p.id,coin:p.coin,side:p.side,minutes,won,netCents,
+          id:p.id,coin:p.coin,side:p.side,minutes,won,netCents,strike:p.strike,close:p.close_price,
           interval:isPlayDuration(minutes)?`${durationValueLabel(minutes)}${isLongPlay(minutes)?'h':'m'}`:`${minutes}m`,
           amount:formatCredits(netCents/100,{signed:true}),
         };

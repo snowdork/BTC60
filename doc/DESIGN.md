@@ -67,9 +67,13 @@ prediction cutoffs 5 seconds before the end. Historical views hide current
 time markers. The theme applies to the surrounding controls and cards, not the
 black plot background.
 
-The pinned HUD includes a **Last 6** prediction-trend strip of the most recent
+A **Last 6** prediction-trend strip under the Interval graph shows the most recent
 settled contest results (win/loss tone, coin, compact interval badge, signed
-net). `market-model.recentPredictionTrend` builds the rows; empty history keeps
+net, and the start-to-close % move in the chip and tooltip). **Active
+predictions** chips show each pending prediction's live % move from its start
+price. The Interval HUD gives every open prediction its own green/red
+`.play-bet-tag` (`renderYourBets` in `market-detail.js`) with a hover/focus
+details card; opposite sides are never merged into a Mixed summary. Settled tags add the `won` or `lost` class and the words Won or Lost, so the outline follows the result rather than the side. `market-model.recentPredictionTrend` builds the rows; empty history keeps
 the strip hidden. Duration badges and countdowns share
 `formatPlayBadge` / `formatRemaining` / `formatCountdown` so tickets, pending
 rows, cards and long-play clocks stay consistent (`15 MIN`, `4h`,
@@ -202,7 +206,7 @@ opening benchmarks leave the change unavailable.
 ## Market state and navigation
 
 Selecting a segment highlights it and updates the ticket without changing views.
-Predict opens the review workflow for an available live interval; Result and
+Predict opens the single-step Predict pane for an available live interval; Result and
 Details inspect completed or upcoming intervals. Open long plays use
 `dataStatus` readiness (with `allowLocked` where the detail ticket must stay
 orderable even though those windows sit off the Hour grid); they are not blocked
@@ -272,7 +276,7 @@ Run `python3 scripts/calibrate-odds.py BTC candles.json` using chronological Coi
 
 Without a validated artifact for a coin, the normal-CDF model remains explicitly uncalibrated. Historical outcomes have not been supplied with this repository. Do not fabricate calibration coefficients or claim measured accuracy improvements. Keep a subsequent untouched period for independent evaluation after model selection.
 
-## Review and execution
+## Predict pane and execution
 
 Users select a side and a budget of at least 1 credit within their available
 balance. Signup day starts with 10,000 credits; at 00:00 GMT the daily 10,000
@@ -284,7 +288,7 @@ arithmetic: `(cost_cents * 100 + price_cents - 1) // price_cents`. A winning
 contract returns 1 credit and a losing contract returns zero. Potential profit
 is winning return minus cost; USD market prices are distinct from game credits.
 
-Review remains live as spot, benchmark, and model prices change. It shows contract price, count, cost, potential return, profit, and interval countdown. Confirmation authorizes execution at the server's current model price within the selected budget. The server does not enforce the browser quote or benchmark, and there is no 2¢ tolerance. Final quantity and return can differ from review. Expired intervals, unavailable authoritative data, and insufficient balance prevent saving.
+There is no separate review step. The Predict pane stays live as spot, benchmark, and model prices change, showing contract price, count, cost, potential return, profit, and interval countdown. Its header carries the coin and interval icons, **Shares available** shows the spendable balance, and presets offer 1 / 10 / 100 / 1000 (only those within the balance) plus MAX. With a side chosen and no valid amount, `#prediction-form.needs-amount` pulses the credits field only. The green `PREDICT UP · N%` / red `PREDICT DOWN · N%` button (N is the live estimate for that side) authorizes execution at the server's current model price within the selected budget; a submit guard blocks double clicks, the 5-second cutoff is re-checked client-side, and server errors render in `#prediction-error`. The server does not enforce the browser quote or benchmark, and there is no 2¢ tolerance. Final quantity and return can differ from the displayed quote. Expired intervals, unavailable authoritative data, and insufficient balance prevent saving.
 
 The server validates coin availability, side, request ID, budget, and current UTC start. It computes the authoritative opening benchmark, spot, model price, fractional share count, and cost. A transaction atomically debits funds and inserts the prediction. Per-account unique request IDs make retries idempotent. Saved terms remain fixed after execution.
 
@@ -298,9 +302,9 @@ The terminal lists unsettled predictions with countdowns and marks account wager
 
 ## Splash, auth surfaces and Prediction-Den
 
-The signed-out welcome splash is a single composition: brand-first Predict60
-lockup, one hero line, short support copy, Join/Log in CTAs, and a full-bleed
-`prediction-master-splash.webp` arena sky. Fifteen drifting sky-coin marks with
+The signed-out welcome splash is a single composition: the outlined P60 /
+PREDICT 60 lockup as the only logo (the header carries navigation only), one hero line, short support copy, Join/Log in CTAs, and a full-bleed
+`prediction-master-splash.webp` arena sky. Fourteen drifting sky-coin marks with
 green/red spark dots sit in the open sky; duration chips show short plays plus
 Interval-only 4h / 12h / 24h with matching interval sparks. Login and signup use
 the shared `island-auth-page` surface and the same master-splash backdrop so
@@ -323,10 +327,10 @@ bolted on beside the terminal.
 | --- | --- |
 | `bootstrap.js`, `coins.js` | Catalog loading, coin controls, startup errors |
 | `market-model.js` | Pure quote, estimate, volatility, readiness, duration helpers, prediction-trend rows, and minute-plot logic |
-| `market-detail.js` | Explicit view controls, Interval-only long plays, interval selection, minute history and short-play fine trails |
+| `market-detail.js` | Explicit view controls, Interval-only long plays, interval selection, start/now time row, per-prediction HUD tags, minute history and short-play fine trails |
 | `minute-trend.js` | Shared candle-aligned summary arrows with cached DOM updates |
 | `segment-card.js` | Shared interval cards and observed price-movement labels |
-| `app.js` | Market selection, ticket, live review, Last-6 trend, wager displays |
+| `app.js` | Market selection, Predict pane and direct order placement, Last-6 trend, active-prediction chips, wager displays |
 | `btc-chart.js` | Feed, candle history, Coinbase trade-tick trail loader, chart, UTC market lifecycle |
 | `account.js`, `auth.js`, `password.js` | Session/account API, authentication UI, and password changes |
 | `portfolio.js`, `portfolio-model.js` | Account history, filters, summary calculations |

@@ -21,7 +21,6 @@
   filter:drop-shadow(0 2px 4px #0008);
 }
 .brand .brand-caption,
-.welcome-brand-name,
 .welcome-hero-word{
   position:relative;
   display:block;
@@ -68,8 +67,27 @@
 }
 @media(prefers-reduced-motion:reduce){
   .brand .brand-caption,
-  .welcome-brand-name,
   .welcome-hero-word{animation:none;background-position:50% 50%}
+}
+/* Red/green cycling letters; neighbours always hold opposite colours. Overrides the metal gradient text. */
+.brand-cycle{
+  --cycle-red:#ff2f55;--cycle-green:#1fd96a;
+  background:none!important;color:var(--cycle-red)!important;-webkit-text-fill-color:currentColor!important;animation:none!important;
+}
+html[data-theme="light"] .brand-cycle{--cycle-red:#d0103a;--cycle-green:#0e9f4c}
+.brand-cycle-letters>span{
+  display:inline-block;color:var(--cycle-red);-webkit-text-fill-color:currentColor;
+  text-shadow:0 0 6px color-mix(in srgb,currentColor 45%,transparent);
+  animation:brand-letter-cycle 2.4s ease-in-out infinite;
+}
+.brand-cycle-letters>span:nth-child(even){animation-delay:-1.2s}
+@keyframes brand-letter-cycle{
+  0%,40%,100%{color:var(--cycle-red)}
+  50%,90%{color:var(--cycle-green)}
+}
+@media(prefers-reduced-motion:reduce){
+  .brand-cycle-letters>span{animation:none}
+  .brand-cycle-letters>span:nth-child(even){color:var(--cycle-green)}
 }
 @media(max-width:480px){
   .topbar .brand .p60-mark,

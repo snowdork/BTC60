@@ -16,7 +16,7 @@ def output(command):
     return subprocess.check_output(command, text=True).strip()
 
 
-def reset_service(args, command_name='reset'):
+def reset_service(args, command_name='reset', extra_args=()):
     """Run a database command using systemd configuration, stopping only for a reset."""
     properties = {}
     for key in ('LoadState', 'User', 'WorkingDirectory', 'Environment', 'EnvironmentFiles'):
@@ -51,6 +51,7 @@ def reset_service(args, command_name='reset'):
         command.append('--confirm-reset')
     if args.db:
         command.extend(['--db', str(args.db.resolve())])
+    command.extend(extra_args)
     # Match the service database environment without inheriting the caller's DB overrides.
     env = {key: value for key, value in os.environ.items() if key not in DB_KEYS}
     env.update({key: value for key, value in environment.items() if key in DB_KEYS})
@@ -68,7 +69,7 @@ def reset_service(args, command_name='reset'):
         print('Service database reset. Service remains stopped; start with sudo systemctl start predict60.')
 
 
-def reset_docker(args, command_name='reset', maintenance_image=None):
+def reset_docker(args, command_name='reset', maintenance_image=None, extra_args=(), capture=False):
     """Run a database command against one app container's volumes, stopping only for a reset."""
     if args.container:
         ids = [args.container]
@@ -99,11 +100,18 @@ def reset_docker(args, command_name='reset', maintenance_image=None):
                     '/app/scripts/database.py', command_name])
     if command_name == 'reset':
         command.append('--confirm-reset')
+    command.extend(extra_args)
     if command_name == 'reset':
         subprocess.run(['docker', 'stop', '--time', '30', info['Id']], check=True)
-    subprocess.run(command, check=True)
+    result = subprocess.run(command, check=True, capture_output=capture, text=capture)
+    if capture:
+        sys.stdout.write(result.stdout)
+        if result.stderr:
+            sys.stderr.write(result.stderr)
+        info['maintenance_stdout'] = result.stdout
     if command_name == 'reset':
         print('Docker database reset. App remains stopped; start it with docker start ' + info['Name'].lstrip('/'))
+    return info
 
 
 def deployment_options(parser):

@@ -23,6 +23,65 @@ test('segments expose prediction, result, and upcoming details actions without n
   assert.equal((grid.innerHTML.match(/aria-controls="prediction-dialog"/g)||[]).length,9);
 });
 
+function predictNowHarness({place}){
+  const start=source.indexOf("  $('prediction-form').addEventListener('submit'");
+  const end=source.indexOf("  /** Show a winner badge",start);
+  let submit;
+  const nodes={
+    'prediction-form':{addEventListener(_,fn){submit=fn;}},
+    'submit-prediction':{disabled:false,textContent:'PREDICT UP · 55%'},
+    'prediction-error':{textContent:''},
+    stake:{value:'25'},
+    'prediction-dialog':{open:true,close(){this.open=false;}},
+  };
+  const notes=[];
+  const context={
+    market:{id:'15-1',startsAt:1,endsAt:Date.now()+60000,start:'12:00',end:'12:15',minutes:15,strike:100},
+    side:'up',submitting:false,account:{user:{id:1},place},
+    window:{PredictModel:{coin:{symbol:'BTC'},hour:0,BETTING_CUTOFF_MS:5000}},crypto:{randomUUID:()=>'req-1'},
+    health:()=>({ready:true}),currentQuote:()=>({cents:50,contracts:50,cost:25,payout:50,profit:25}),
+    notify:message=>notes.push(message),highlightDirections(){},renderTicket(){},renderExecutionState(){},
+    location:{href:''},$:id=>nodes[id],
+  };
+  vm.createContext(context);
+  vm.runInContext(source.slice(start,end)+';'+source.match(/function pastCutoff\([^\n]*/)[0],context);
+  return {context,nodes,notes,submit:()=>submit({preventDefault(){}})};
+}
+
+test('Predict Now places the order directly from the predict pane, once per click',async()=>{
+  const placed=[];let release;
+  const h=predictNowHarness({place:order=>{placed.push(order);return new Promise(resolve=>{release=resolve;});}});
+  const first=h.submit();
+  assert.equal(h.nodes['submit-prediction'].textContent,'Saving prediction…');
+  await h.submit();
+  assert.equal(placed.length,1,'a second click while saving must not place another order');
+  assert.equal(placed[0].side,'up');
+  assert.equal(placed[0].budget,25);
+  assert.equal(placed[0].requestId,'req-1');
+  release();await first;
+  assert.equal(h.nodes['prediction-dialog'].open,false);
+  assert.equal(h.context.side,null);
+  assert.equal(h.nodes.stake.value,'');
+  assert.equal(h.context.submitting,false);
+});
+
+test('Predict Now keeps the pane open and shows the error when placing fails',async()=>{
+  const h=predictNowHarness({place:async()=>{throw new Error('Insufficient credits');}});
+  await h.submit();
+  assert.equal(h.nodes['prediction-dialog'].open,true);
+  assert.equal(h.nodes['prediction-error'].textContent,'Insufficient credits');
+  assert.equal(h.context.submitting,false);
+});
+
+test('Predict Now refuses orders inside the final five-second cutoff',async()=>{
+  let placed=0;
+  const h=predictNowHarness({place:async()=>{placed++;}});
+  h.context.market.endsAt=Date.now()+2000;
+  await h.submit();
+  assert.equal(placed,0);
+  assert.match(h.notes[0],/Betting closed/);
+});
+
 test('segment action selects its market and opens the popup',()=>{
   const start=source.indexOf("$('market-grid').addEventListener('click'");
   const end=source.indexOf('  let directionHintTimer;',start);
@@ -30,7 +89,7 @@ test('segment action selects its market and opens the popup',()=>{
   const dispatched=[],grid={dataset:{},addEventListener(_,fn){click=fn;}};
   const dialog={open:false,showModal(){this.open=true;opened++;}};
   const selected={id:'30-0',minutes:30,startsAt:1800000000000};
-  const context={markets:[selected],market:null,side:'up',review:{},marketElements:new Map(),renderTicket(){rendered++;},
+  const context={markets:[selected],market:null,side:'up',marketElements:new Map(),renderTicket(){rendered++;},
     window:{dispatchEvent(event){dispatched.push(event);}},CustomEvent:class{constructor(type,{detail}){this.type=type;this.detail=detail;}},
     $:id=>id==='market-grid'?grid:id==='prediction-dialog'?dialog:{close(){}}};
   vm.runInNewContext(source.slice(start,end),context);
@@ -52,7 +111,7 @@ test('segment direction shortcuts preselect Up or Down without placing an order'
  const grid={dataset:{},addEventListener(_,fn){click=fn;}};
  const dialog={open:false,showModal(){this.open=true;}};
  const selected={id:'15-0',status:'open',minutes:15,startsAt:1800000000000};
- const context={markets:[selected],market:null,side:null,review:null,marketElements:new Map(),renderTicket(){},
+ const context={markets:[selected],market:null,side:null,marketElements:new Map(),renderTicket(){},
   window:{dispatchEvent(){}},CustomEvent:class{},$:id=>id==='market-grid'?grid:id==='prediction-dialog'?dialog:{close(){}}};
  vm.runInNewContext(source.slice(start,end),context);
  for(const side of ['up','down',null]){
@@ -60,7 +119,6 @@ test('segment direction shortcuts preselect Up or Down without placing an order'
   assert.equal(context.side,side);
   assert.equal(context.market,selected);
   assert.equal(dialog.open,true);
-  assert.equal(context.review,null,'choosing a direction must not confirm or submit a bet');
  }
 });
 
@@ -87,9 +145,9 @@ test('detail-predict opens open Interval markets that are not on the Hour grid',
   const dialog={open:false,showModal(){this.open=true;opened++;},close(){this.open=false;}};
   const long={id:'240-1',minutes:240,status:'open',startsAt:Date.UTC(2026,11,6,4),start:'04:00',end:'08:00'};
   const listeners=[];
-  const sandbox={markets:[],market:null,side:null,review:{x:1},marketElements:new Map([['other',{card:{classList:{toggle(){}}}}]]),
+  const sandbox={markets:[],market:null,side:null,marketElements:new Map([['other',{card:{classList:{toggle(){}}}}]]),
     renderTicket(){rendered++;},
-    $:id=>id==='prediction-dialog'?dialog:id==='review-dialog'?{close(){}}:({classList:{toggle(){}}}),
+    $:id=>id==='prediction-dialog'?dialog:({classList:{toggle(){}}}),
     window:{addEventListener(type,fn){listeners.push([type,fn]);}}};
   vm.createContext(sandbox);vm.runInContext(source.slice(start,end),sandbox);
   const [,fn]=listeners.find(([type])=>type==='detail-predict');
@@ -99,7 +157,6 @@ test('detail-predict opens open Interval markets that are not on the Hour grid',
   assert.equal(dialog.open,true);
   assert.equal(opened,1);
   assert.equal(rendered,1);
-  assert.equal(sandbox.review,null);
 });
 
 test('detail-predict still opens the pane when ticket paint throws',()=>{
@@ -109,9 +166,9 @@ test('detail-predict still opens the pane when ticket paint throws',()=>{
   const dialog={open:false,showModal(){this.open=true;opened++;},close(){this.open=false;}};
   const long={id:'240-1',minutes:240,status:'open',startsAt:Date.UTC(2026,11,6,4)};
   const listeners=[];
-  const sandbox={markets:[],market:null,side:null,review:null,marketElements:new Map(),
+  const sandbox={markets:[],market:null,side:null,marketElements:new Map(),
     renderTicket(){throw new Error('ticket paint failed');},
-    $:id=>id==='prediction-dialog'?dialog:id==='review-dialog'?{close(){}}:({classList:{toggle(){}}}),
+    $:id=>id==='prediction-dialog'?dialog:({classList:{toggle(){}}}),
     window:{addEventListener(type,fn){listeners.push([type,fn]);}}};
   vm.createContext(sandbox);vm.runInContext(source.slice(start,end),sandbox);
   const [,fn]=listeners.find(([type])=>type==='detail-predict');
@@ -122,22 +179,22 @@ test('detail-predict still opens the pane when ticket paint throws',()=>{
 
 test('execution state disables live stake chips without a stale stakeButtons binding',()=>{
   const start=source.indexOf('function renderExecutionState(');
-  const end=source.indexOf('  /** Check whether the reviewed interval has reached',start);
+  const end=source.indexOf('  /** Check whether an interval has reached',start);
   const stake=[];
   const stakePresets={querySelectorAll:()=>stake};
   for(let i=0;i<3;i++)stake.push({disabled:false});
   const nodes=new Map([
     ['up-chance',{textContent:''}],['down-chance',{textContent:''}],
     ['price-health',{textContent:''}],['history-health',{textContent:''}],
-    ['execution-health',{textContent:'',style:{}}],['submit-prediction',{textContent:'',disabled:false}],
-    ['stake',{disabled:false}],['confirm-prediction',{disabled:false}],
+    ['execution-health',{textContent:'',style:{}}],['submit-prediction',{textContent:'',disabled:false,classList:{toggle(){}}}],
+    ['stake',{disabled:false}],
     ['no-credits-banner',{hidden:true}],
   ]);
   const context={
-    market:{status:'open',id:'15-1',startsAt:1},side:null,review:null,submitting:false,account:{ready:true,user:{id:1}},
+    market:{status:'open',id:'15-1',startsAt:1},side:null,submitting:false,account:{ready:true,user:{id:1}},
     stakePresets,sideButtons:[{disabled:false},{disabled:false}],
     health:()=>({ready:true,age:0,reason:''}),renderCreditState:()=>false,renderLivePricing:()=>({cents:50}),
-    reviewExpired:()=>false,budgetAvailable:()=>100,estimateChances:()=>({up:55,down:45}),
+    budgetAvailable:()=>100,estimateChances:()=>({up:55,down:45}),
     window:{PredictModel:{feedMode:'live',isHistorical:false,spot:100,now:1,volatility:.01,historyStatus:'ready',calibrations:{},coin:{feed:'coinbase',symbol:'BTC'},estimateChances:()=>({up:55,down:45})},Predict60Category:{name:'Crypto'}},
     $:id=>nodes.get(id),
   };
@@ -145,6 +202,10 @@ test('execution state disables live stake chips without a stale stakeButtons bin
   vm.runInContext(source.slice(start,end)+';renderExecutionState();',context);
   assert.equal(nodes.get('up-chance').textContent,'55%');
   assert.ok(stake.every(button=>button.disabled===false));
+  vm.runInContext("side='up';renderExecutionState();",context);
+  assert.equal(nodes.get('submit-prediction').textContent,'PREDICT UP · 55%');
+  vm.runInContext("side='down';renderExecutionState();side=null;",context);
+  assert.equal(nodes.get('submit-prediction').textContent,'PREDICT DOWN · 45%');
   context.market={status:'settled',id:'15-0',startsAt:0};
   vm.runInContext('renderExecutionState();',context);
   assert.ok(stake.every(button=>button.disabled===true));
@@ -236,10 +297,11 @@ test('countdown updates visit pending predictions without scanning settled histo
   const pending={id:'pending',start:'12:00',end:'13:00',starts_at:1800000000,ends_at:1800003600};
   const history=Array.from({length:10000},()=>({get settled_at(){throw Error('Countdown scanned settled history');}}));
   const shared=require('../../src/frontend/market-model.js');
-  const context={positions:history,pendingPositions:[pending],document:{hidden:false,getElementById:id=>{lookups.push(id);if(!labels.has(id))labels.set(id,{textContent:''});return labels.get(id);}},
-    window:{PredictModel:{formatRemaining:shared.formatRemaining}}};
+  const context={positions:history,pendingPositions:[pending],document:{hidden:false,getElementById:id=>{lookups.push(id);if(!labels.has(id))labels.set(id,{textContent:'',dataset:{}});return labels.get(id);}},
+    money:String,price:String,
+    window:{PredictModel:{formatRemaining:shared.formatRemaining,formatPlayBadge:String,coin:{symbol:'BTC'},feedMode:'live',spot:101},PredictSegmentCard:require('../../src/frontend/segment-card.js')}};
   vm.runInNewContext(source.slice(start,end)+';renderPendingTimes();',context);
-  assert.deepEqual(lookups,['pending-time-pending','hud-active-time-pending']);
+  assert.deepEqual(lookups,['pending-time-pending','hud-active-time-pending','hud-active-move-pending','hud-active-item-pending']);
   assert.match(labels.get('pending-time-pending').textContent,/12:00–13:00 UTC/);
   assert.match(labels.get('pending-time-pending').textContent,/left|Awaiting settlement/);
   assert.match(labels.get('hud-active-time-pending').textContent,/Settling|\d/);
@@ -255,16 +317,16 @@ test('active bets HUD lists open predictions with side and stake',()=>{
     setAttribute(){},click(){this.listeners.click?.();}});
   ['active-bets','active-bets-list','active-bets-count','show-detail'].forEach(id=>nodes.set(id,node()));
   const pending=[
-    {id:'a',coin:'BTC',side:'up',minutes:15,cost:12.5,cost_cents:1250,starts_at:1800000000,ends_at:Math.floor(Date.now()/1000)+120,start:'12:00',end:'12:15',marketId:'15-1'},
+    {id:'a',coin:'BTC',side:'up',strike:100,minutes:15,cost:12.5,cost_cents:1250,starts_at:1800000000,ends_at:Math.floor(Date.now()/1000)+120,start:'12:00',end:'12:15',marketId:'15-1'},
     {id:'b',coin:'ETH',side:'down',minutes:60,cost:40,cost_cents:4000,starts_at:1800000000,ends_at:Math.floor(Date.now()/1000)+600,start:'12:00',end:'13:00',marketId:'60-0'},
   ];
   const dispatched=[];
   class FakeEvent{constructor(type,{detail}={}){this.type=type;this.detail=detail;}}
   const context={
-    pendingPositions:pending,account:{user:{id:1}},money:v=>`${v} credits`,
+    pendingPositions:pending,account:{user:{id:1}},money:v=>`${v} credits`,price:v=>`$${v}`,
     document:{createElement(tag){const el=node();el.tagName=tag;created.push(el);return el;},getElementById:()=>null},
     CustomEvent:FakeEvent,
-    window:{PredictModel:{formatPlayBadge:m=>`${m}m`,formatRemaining:()=>'2m'},dispatchEvent(event){dispatched.push(event);},CustomEvent:FakeEvent},
+    window:{PredictModel:{formatPlayBadge:m=>`${m}m`,formatRemaining:()=>'2m',coin:{symbol:'BTC'},feedMode:'live',spot:101.5},PredictSegmentCard:require('../../src/frontend/segment-card.js'),dispatchEvent(event){dispatched.push(event);},CustomEvent:FakeEvent},
     $:id=>nodes.get(id),
   };
   vm.createContext(context);
@@ -274,6 +336,12 @@ test('active bets HUD lists open predictions with side and stake',()=>{
   assert.equal(nodes.get('active-bets-list').children.length,2);
   const firstButton=nodes.get('active-bets-list').children[0].children.find(child=>child.tagName==='button');
   assert.match(firstButton.className,/hud-active-item up/);
+  const moveOf=button=>button.children.find(child=>child.className==='hud-trend-meta').children.find(child=>child.className==='hud-trend-move');
+  assert.equal(moveOf(firstButton).textContent,'↑ +1.50%','the selected coin shows its live move since start');
+  assert.equal(moveOf(firstButton).dataset.direction,'up');
+  assert.match(firstButton.title,/Price ↑ \+1\.50% since start \(\$100 → \$101\.5\)/);
+  const ethButton=nodes.get('active-bets-list').children[1].children.find(child=>child.tagName==='button');
+  assert.equal(moveOf(ethButton).hidden,true,'other coins have no live spot, so no move is shown');
   firstButton.listeners.click();
   assert.equal(dispatched[0].type,'market-interval-select');
   assert.equal(dispatched[0].detail.minutes,15);
@@ -331,7 +399,7 @@ test('segment refresh preserves stable DOM values and clears stale live movement
     dataStatus:()=>({ready:true}),estimateChances:m=>m.status==='settled'?{up:0,down:100}:{up:60,down:40}};
   const start=source.indexOf('function renderChances()'),end=source.indexOf('  /** Render segment predictions',start);
   const context={window:{PredictSegmentCard:require('../../src/frontend/segment-card.js'),PredictModel:model},markets:[open,settled,{id:'queued'}],marketElements,Date:{now:()=>100000},
-    renderStatusLine(){},renderExecutionState(){},renderReviewChance(){},price:String,
+    renderStatusLine(){},renderExecutionState(){},price:String,
     settlementBenchmarks:m=>m.status==='settled'&&Number.isFinite(m.close)?{strike:m.strike,close:m.close}:null,
     setText(element,value){if(element.textContent!==value)element.textContent=value;}};
   vm.createContext(context);vm.runInContext(source.slice(start,end),context);
@@ -376,9 +444,10 @@ test('Hour saved predictions use compact direction tags with full details for ev
   vm.createContext(context);vm.runInContext(source.slice(start,end)+';renderSegmentPredictions();',context);
   for(const container of containers.values()){
     assert.equal(container.hidden,false);
-    assert.deepEqual(container.children.map(tag=>tag.textContent),['↑ 100 @ 74%','↓ 25.5 @ 26%']);
+    assert.deepEqual(container.children.map(tag=>tag.textContent),['↑ 100 @ 74%','↓ 25.5 @ 26% Lost']);
     const [up,down]=container.children;
-    assert.match(up.className,/\bup$/);assert.match(down.className,/\bdown$/);
+    assert.match(up.className,/\bup\b/);assert.match(down.className,/\bdown\b/);
+    assert.doesNotMatch(up.className,/\b(won|lost)\b/);assert.match(down.className,/\blost\b/);
     assert.match(up.title,/100\.00 credits at 74% · Pending/);
     assert.match(up.title,/BTC · 2026-11-14 · 17:00 – 17:05 UTC/);
     assert.match(down.title,/Lost[\s\S]*Return: 0\.00 credits/);

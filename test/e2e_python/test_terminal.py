@@ -6,7 +6,7 @@ from playwright.sync_api import Page, expect
 import pytest
 
 from .helpers import ACCOUNT
-from .market_data import expect_terminal_ready, open_terminal
+from .market_data import PRICES, expect_terminal_ready, open_terminal
 
 
 def test_categories_open_crypto_and_keep_oil_weather_unavailable(market_page: Page):
@@ -34,10 +34,10 @@ def test_terminal_opens_interval_view_with_catalog_player_balance_and_clocks(ter
     expect(page.get_by_role('button', name='Interval', exact=True)).to_have_attribute('aria-pressed', 'true')
     expect(page.locator('#market-detail')).to_be_visible()
     expect(page.locator('#hour-overview')).to_be_hidden()
-    expect(page.get_by_role('group', name='Choose Crypto instrument').get_by_role('button')).to_have_count(10)
+    expect(page.get_by_role('group', name='Choose Crypto instrument').get_by_role('button')).to_have_count(len(PRICES))
     expect(page.locator('#account-name')).to_have_text(ACCOUNT['name'][:10])
     expect(page.locator('#account-name')).to_have_attribute('title', ACCOUNT['name'])
-    expect(page.locator('#balance')).to_have_text('C$ 10,000.00')
+    expect(page.locator('#balance')).to_have_text('C$ 20,000.00')
     expect(page.locator('#workspace-clock')).to_have_text('12:17:30 UTC')
     expect(page.get_by_label('Local time', exact=True)).to_contain_text('05:17:30')
     expect(page.locator('#play-timeframe')).to_have_text('12:15 – 12:30 UTC')
@@ -66,7 +66,7 @@ def test_coin_selection_updates_prices_and_persists_after_reload(terminal: Page)
 def test_duration_selection_updates_exact_interval_without_switching_view(terminal: Page, minutes: int, timeframe: str):
     """Each duration selects the correct UTC boundaries while retaining Interval."""
     page = terminal
-    button = page.get_by_role('button', name=re.compile(fr'^Select {minutes}-minute plays'))
+    button = page.locator(f'.play-controls [data-detail-duration="{minutes}"]')
     button.click()
     expect(button).to_have_attribute('aria-pressed', 'true')
     expect(page.locator('#market-detail')).to_be_visible()
@@ -95,15 +95,15 @@ def test_card_single_click_selects_and_double_click_opens_exact_interval(termina
     """A completed Hour card opens its precise interval only on double-click."""
     page = terminal
     page.get_by_role('button', name='Hour', exact=True).click()
-    card = page.get_by_role('group', name='15 minute play 12:00 to 12:15 UTC', exact=True)
-    card.locator('.detail-range').click()
+    card = page.get_by_role('group', name='15-minute play 12:00 to 12:15 UTC', exact=True)
+    card.locator('.segment-identity').click()
     expect(page.locator('#hour-overview')).to_be_visible()
     expect(card).to_have_class(re.compile(r'\bselected\b'))
-    card.locator('.detail-range').dblclick()
+    card.locator('.segment-identity').dblclick()
     expect(page.locator('#market-detail')).to_be_visible()
     expect(page.locator('#play-timeframe')).to_have_text('12:00 – 12:15 UTC')
     expect(page.locator('#play-now-label')).to_have_text('COMPLETED')
-    page.locator('#detail-cards [data-detail-strike]').dblclick()
+    page.locator('#detail-cards [data-detail-index]').dispatch_event('dblclick')
     expect(page.locator('#hour-overview')).to_be_visible()
     expect(page.locator('#market-detail')).to_be_hidden()
 
@@ -122,8 +122,32 @@ def test_interval_arrows_browse_completed_upcoming_and_return_live(terminal: Pag
     expect(page.locator('#play-chart-empty')).to_contain_text('Chart begins when this play opens')
     page.get_by_role('button', name='Return to the live interval', exact=True).click()
     expect(page.locator('#play-timeframe')).to_have_text('12:15 – 12:30 UTC')
-    expect(page.locator('#play-now-label')).to_have_text('LIVE · NOW')
+    expect(page.locator('#play-now-label')).to_be_hidden()
+    expect(page.locator('#play-start-price')).to_contain_text('Start')
     expect(page.get_by_role('button', name='Return to the live interval', exact=True)).to_be_hidden()
+
+
+def test_predict_pane_prompts_for_credits_after_a_side_and_labels_the_side_percentage(terminal: Page):
+    """Only a chosen side with no amount flashes the credits field; the button names the side and its live %."""
+    page = terminal
+    page.locator('#detail-cards [data-detail-predict]:not([data-predict-side])').click()
+    dialog = page.locator('#prediction-dialog')
+    form = dialog.locator('#prediction-form')
+    submit = dialog.locator('#submit-prediction')
+    needs_amount = re.compile(r'\bneeds-amount\b')
+    expect(dialog).to_be_visible()
+    expect(dialog.locator('.shares-available')).to_have_text(re.compile(r'^Shares available: [\d,]+\.\d{2} credits$'))
+    expect(dialog.locator('.stake-presets button')).to_have_text(['1', '10', '100', '1000', 'MAX'])
+    expect(form).not_to_have_class(needs_amount)
+    dialog.locator('[data-side="up"]').click()
+    expect(form).to_have_class(needs_amount)
+    expect(submit).to_have_text(re.compile(r'^PREDICT UP · \d+%$'))
+    dialog.locator('[data-stake="10"]').click()
+    expect(dialog.locator('#stake')).to_have_value('10')
+    expect(form).not_to_have_class(needs_amount)
+    dialog.locator('[data-side="down"]').click()
+    expect(submit).to_have_text(re.compile(r'^PREDICT DOWN · \d+%$'))
+    expect(submit).to_be_enabled()
 
 
 def test_hour_navigation_loads_history_and_prevents_future_hours(terminal: Page):
@@ -152,7 +176,7 @@ def test_theme_persists_and_terminal_menu_returns_to_categories(terminal: Page):
     expect(page.locator('html')).to_have_attribute('data-theme', 'light')
     page.get_by_label('Open account and navigation menu', exact=True).click()
     page.get_by_role('link', name='← Categories', exact=True).click()
-    expect(page).to_have_url(re.compile(r'/categories\.html$'))
+    expect(page).to_have_url(re.compile(r'/categories\.html\?desk=crypto$'))
     expect(page.get_by_text(ACCOUNT['name'], exact=True)).to_be_visible()
 
 

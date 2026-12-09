@@ -4,9 +4,12 @@ test('splash shows the trademark, sky coins, and short plus long intervals', asy
   await page.goto('/welcome.html');
   await expect(page).toHaveURL(/\/welcome\.html$/);
   await expect(page.locator('.welcome-brand-lockup .welcome-hero-mark')).toBeVisible();
-  await expect(page.locator('.welcome-brand-lockup .welcome-hero-word')).toHaveText('Predict60');
-  await expect(page.locator('.welcome-sky-coins .sky-coin')).toHaveCount(15);
-  await expect(page.locator('.welcome-sky-coins .sky-spark')).toHaveCount(15);
+  await expect(page.locator('.welcome-brand-lockup .welcome-hero-word .sr-only')).toHaveText('Predict 60');
+  await expect(page.locator('.p60-mark')).toHaveCount(1);
+  await expect(page.locator('.welcome-nav .brand')).toHaveCount(0);
+  await expect(page.getByText(/prediction master class/i)).toHaveCount(0);
+  await expect(page.locator('.welcome-sky-coins .sky-coin')).toHaveCount(14);
+  await expect(page.locator('.welcome-sky-coins .sky-spark')).toHaveCount(14);
   await expect(page.locator('.welcome-sky-coins .dot-up').first()).toBeAttached();
   await expect(page.locator('.welcome-sky-coins .dot-down').first()).toBeAttached();
   for (const minutes of [5, 15, 30, 60]) {

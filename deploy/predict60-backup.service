@@ -15,5 +15,5 @@ PrivateDevices=true
 PrivateTmp=true
 ProtectHome=true
 ProtectSystem=strict
-ReadOnlyPaths=/var/lib/predict60
-ReadWritePaths=/var/backups/predict60
+# WAL readers must create or update the shared-memory file beside the database.
+ReadWritePaths=/var/lib/predict60 /var/backups/predict60

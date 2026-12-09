@@ -284,20 +284,17 @@ button,a,input{touch-action:manipulation}
 
 /* Dialogs remain usable with the phone keyboard and browser bars visible. */
 .terminal-page:has(dialog[open]){overflow:hidden}
-#prediction-dialog,#review-dialog,#rules-dialog,#announce-dialog{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:64px}
+#prediction-dialog,#rules-dialog,#announce-dialog{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:64px}
 #prediction-dialog .prediction-popup-header{position:sticky;top:-16px;z-index:2;background:var(--surface);padding-block:4px}
-@media(pointer:coarse){.segment-action,.ticket .stake-presets button,.review-actions button{min-height:44px}}
+@media(pointer:coarse){.segment-action,.ticket .stake-presets button{min-height:44px}}
 @media(max-width:600px){
- #prediction-dialog,#review-dialog,#rules-dialog{width:calc(100vw - 16px);max-width:480px;max-height:calc(100dvh - 16px)}
- #review-dialog,#rules-dialog{padding:16px}
+ #prediction-dialog,#rules-dialog{width:calc(100vw - 16px);max-width:480px;max-height:calc(100dvh - 16px)}
+ #rules-dialog{padding:16px}
  #prediction-dialog .ticket{padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
  #prediction-dialog .prediction-popup-header{top:-14px}
  .ticket .stake-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  .ticket .stake-presets button{min-height:44px;font-size:13px}
- #review-dialog .dialog-top{gap:8px;align-items:center}
- #review-dialog .review-close,#rules-dialog .icon-button{width:44px;height:44px;flex-shrink:0}
- #review-dialog .review-actions{flex-wrap:wrap}
- #review-dialog .review-actions button{min-height:48px}
+ #rules-dialog .icon-button{width:44px;height:44px;flex-shrink:0}
  .ticket .ticket-status-line{flex-wrap:wrap;gap:8px}
  .ticket .order-math>div{gap:8px}
  .ticket .order-math strong{white-space:nowrap}
@@ -841,6 +838,8 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 .play-navigation{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
 .play-prediction-tag.up{color:var(--green)}
 .play-prediction-tag.down{color:var(--red)}
+.play-prediction-tag.won{color:var(--green);border-width:2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--green) 55%,transparent)}
+.play-prediction-tag.lost{color:var(--red);border-width:2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--red) 55%,transparent)}
 #market-detail .detail-card-heading{flex-wrap:wrap}
 .play-prediction-tags{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 .play-prediction-tag{display:inline-flex;align-items:center;max-width:100%;line-height:1.4;border:1px solid currentColor;border-radius:6px;padding:6px 10px;font-size:12px;font-weight:700;background:color-mix(in srgb,currentColor 8%,transparent);font-variant-numeric:tabular-nums}
@@ -918,12 +917,20 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
  box-shadow:0 0 0 1px color-mix(in srgb,var(--prediction-ring) 40%,transparent),0 0 12px color-mix(in srgb,var(--prediction-ring) 35%,transparent);
 }
 /* bootstrap always sets data-prediction (including "none"); treat none as unselected for rings. */
-.play-controls .detail-durations button.duration-timer[aria-pressed="true"]:is(:not([data-prediction]),[data-prediction="none"])::before{
- content:'';position:absolute;inset:-4px;border:2px solid var(--duration-color);border-radius:50%;pointer-events:none;z-index:4;
- box-shadow:0 0 0 1px color-mix(in srgb,var(--duration-color) 35%,transparent),0 0 14px color-mix(in srgb,var(--duration-color) 24%,transparent);
+/* Selection ring sits outside the prediction ring, so the selected timer gets extra side room. */
+.play-controls .detail-durations button.duration-timer{transition:margin .15s ease}
+.play-controls .detail-durations button.duration-timer[aria-pressed="true"]{margin-inline:6px;z-index:6}
+.play-controls .detail-durations button.duration-timer[aria-pressed="true"]::before{
+ content:'';position:absolute;inset:-7px;border:4px solid var(--duration-color);border-radius:50%;pointer-events:none;z-index:4;
+ box-shadow:0 0 0 1.5px #000a,inset 0 0 0 1px #000a,0 0 16px 2px color-mix(in srgb,var(--duration-color) 65%,transparent);
+ animation:duration-selected-glow 1.8s ease-in-out infinite;
 }
-.play-controls .detail-durations button.duration-timer[aria-pressed="true"]:is([data-prediction="up"],[data-prediction="down"],[data-prediction="mixed"])::before{
- content:'';position:absolute;inset:-1px;border:1.5px solid var(--duration-color);border-radius:50%;pointer-events:none;z-index:4;
+.play-controls .detail-durations button.duration-timer[aria-pressed="true"]:is([data-prediction="up"],[data-prediction="down"],[data-prediction="mixed"])::before{inset:-11px;border-width:3.5px}
+@keyframes duration-selected-glow{
+ 50%{box-shadow:0 0 0 1.5px #000a,inset 0 0 0 1px #000a,0 0 24px 5px color-mix(in srgb,var(--duration-color) 85%,transparent)}
+}
+@media(prefers-reduced-motion:reduce){
+ .play-controls .detail-durations button.duration-timer[aria-pressed="true"]::before{animation:none}
 }
 
 @media(min-width:1051px) and (max-width:1200px){
@@ -1139,9 +1146,6 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 .terminal-page .play-controls{--selector-tile:72px;--selector-icon:30px;--selector-gap:8px;--interval-size:72px}
 .terminal-page .play-controls .coin-selection{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:16px}
 .terminal-page .play-controls .coin-selection .coin-control-group{grid-column:2;grid-row:1;min-width:0;width:100%;align-self:stretch;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:6px}
-.terminal-page .market-desk-meta{display:flex;align-items:baseline;gap:8px;min-width:0;font:700 10px/1.2 'Space Grotesk',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.terminal-page .market-desk-category{color:var(--category-accent,var(--text))}
-.terminal-page .market-desk-unit{opacity:.72}
 .terminal-page .play-controls .coin-selection .coin-picker{
  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:var(--selector-tile);
  gap:var(--selector-gap);width:100%;min-width:0;height:auto;padding:4px;overflow:visible;

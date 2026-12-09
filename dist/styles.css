@@ -112,11 +112,9 @@ body:not(.auth-page) main{padding:10px 20px 0}
 .segment-result{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:700 42px monospace;line-height:1;pointer-events:none}.segment-result.up{color:var(--green)}.segment-result.down{color:var(--red)}.market-card.settled .card-benchmark,.market-card.settled .card-context{padding-right:40px}
 
 /* Review repeats the chosen direction in words, an arrow, and color. */
-.review-direction{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:16px;border:1px solid currentColor;border-radius:8px;color:var(--green);background:#00e6760c}.review-direction.down{color:var(--red);background:#ff17440c}.review-direction>span{font:700 34px monospace;line-height:1}.review-direction>strong{font-size:17px}.review-direction~h2{font-size:18px}#confirm-prediction{justify-content:center;gap:8px}
 
-.segment-prediction.won{color:var(--green);background:#00e67610}.segment-prediction.lost{color:var(--red);background:#ff174410}
+.segment-prediction.won{color:var(--green);background:#00e67610;border-width:2px}.segment-prediction.lost{color:var(--red);background:#ff174410;border-width:2px}
 
-.review-estimate{margin-left:auto;text-align:right}.review-estimate strong{display:block;font:700 21px monospace;white-space:nowrap}@media(max-width:480px){.review-direction{flex-wrap:wrap}.review-estimate strong{font-size:18px}}
 
 /* Finished segments use a quiet grey surface with accessible outcome colors. */
 .market-card.settled{background:#b8bfbc;color:#26342d;--muted:#58645e;--green:#007c40;--red:#c9153e;--border:#26342d25}.market-card.settled:hover{background:#c1c8c4}.market-card.settled .card-bottom{color:var(--muted)}.market-card.settled .neutral{color:var(--muted)}
@@ -137,9 +135,7 @@ body:not(.auth-page) main{padding:10px 20px 0}
 .segment-price{justify-content:space-between;gap:4px}.segment-countdown{margin-left:auto;letter-spacing:0;white-space:nowrap}.market-card>.segment-predictions{margin-top:auto;padding-top:4px}.card-distance{font-size:9px;white-space:nowrap}.card-context:has(.card-bottom:empty) .card-bottom{display:none}
 @media(max-width:1150px){.market-card .segment-countdown{font-size:10px}.card-distance{font-size:8px}}
 
-#review-error{color:var(--red);font-weight:600}#review-error:empty{display:none}
 
-.review-time{margin:10px 0;padding:9px 12px;border:1px solid var(--border);border-radius:6px;color:var(--amber);font:700 14px monospace;font-variant-numeric:tabular-nums}.review-time.expired{color:var(--red);border-color:var(--red)}
 
 /* Selected segments use their interval color in every market state. */
 :root .tier[data-duration] .market-card.selected{border-color:var(--tier-color);border-style:solid;outline:none;box-shadow:inset 0 0 0 2px var(--tier-color),0 0 0 1px var(--tier-color),0 0 12px color-mix(in srgb,var(--tier-color) 20%,transparent)}
@@ -292,14 +288,7 @@ body:not(.auth-page) main{padding:10px 20px 0}
 
 .terminal-overview .price-clock .clock-divider{font-size:20px;font-weight:800;line-height:1;color:var(--text)}
 
-#review-dialog .review-close{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:44px;height:44px;padding:9px;border:1px solid var(--muted);border-radius:9px;background:var(--raised);color:var(--text)}
-#review-dialog .review-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round}
-#review-dialog .review-close:hover{background:var(--surface);border-color:var(--text)}
 
-#review-dialog .review-actions{display:flex;align-items:stretch;gap:10px;margin-top:16px}
-#review-dialog .review-cancel{min-height:44px;padding:12px 20px;border:1px solid var(--muted);border-radius:6px;background:var(--raised);color:var(--text);font-weight:600}
-#review-dialog .review-cancel:hover{border-color:var(--text);background:var(--surface)}
-#review-dialog .review-actions .submit-prediction{flex:1;min-width:0;min-height:44px}
 
 /* Center live clocks in the space between price and hour navigation. */
 .terminal-overview .overview-top{grid-template-columns:auto minmax(0,1fr) auto;gap:16px}
@@ -361,7 +350,7 @@ body:not(.auth-page) main{padding:10px 20px 0}
 :root .coin-picker .coin-button[aria-pressed="true"]{border-color:var(--border);box-shadow:inset 0 0 0 2px #fff}
 :root[data-theme="light"] .coin-picker .coin-button[aria-pressed="true"]{border-color:var(--border);box-shadow:inset 0 0 0 2px #000}
 
-.ticket .wager-limit{margin:0 0 8px;color:var(--muted);font-size:11px;line-height:1.5}.ticket .wager-limit strong{color:var(--text);font-weight:600}
+
 
 /* Segment movement: the dot sits beyond the arrowhead in either direction. */
 .segment-direction{display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;font-variant-numeric:tabular-nums}

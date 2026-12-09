@@ -125,30 +125,14 @@
   to { opacity: 1; transform: translate3d(-1.8%, 1%, 0) scale(1.02); }
 }
 .title-screen .welcome-nav {
+  justify-content: flex-end;
   border-bottom: 0;
   background: linear-gradient(90deg, transparent, #f0d48a66, #e39a7255, #7ec8e355, transparent) bottom / 100% 1px no-repeat;
 }
-.title-screen .welcome-brand-name,
 .title-screen .welcome-hero-word,
 .title-screen .welcome-copy h1 {
   font-family: 'Space Grotesk', sans-serif;
   text-shadow: none;
-}
-.title-screen .welcome-nav .brand {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-}
-.title-screen .welcome-nav .p60-mark {
-  width: clamp(52px, 6vw, 68px);
-  height: auto;
-  aspect-ratio: 136 / 86;
-  filter: drop-shadow(0 4px 10px #0008);
-}
-.title-screen .welcome-brand-name {
-  font-size: clamp(18px, 2.2vw, 22px);
-  font-weight: 700;
-  letter-spacing: -.06em;
 }
 .title-screen .welcome-brand-lockup {
   display: inline-flex;
@@ -193,21 +177,6 @@
   -webkit-text-fill-color: transparent;
   animation: brand-metal-flash 3.6s ease-in-out infinite;
 }
-.title-screen .welcome-triad {
-  gap: 8px;
-  color: var(--welcome-muted);
-  letter-spacing: .18em;
-  text-transform: uppercase;
-}
-.title-screen .welcome-triad > span[data-tone] {
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  transform: rotate(45deg);
-}
-.title-screen .welcome-triad > span[data-tone="bitcoin"] { background: var(--metal-bitcoin); }
-.title-screen .welcome-triad > span[data-tone="oil"] { background: var(--metal-oil); }
-.title-screen .welcome-triad > span[data-tone="weather"] { background: var(--metal-weather); }
 .title-screen .welcome-copy h1 {
   color: #f7f4ee;
   font-weight: 700;
@@ -523,12 +492,6 @@ html[data-theme="light"] .welcome-page.title-screen:before {
     linear-gradient(0deg, #f7f4eef0, transparent 68%),
     url('assets/backgrounds/prediction-master-splash.webp') center top / cover no-repeat;
 }
-html[data-theme="light"] .title-screen .welcome-brand-name {
-  color: #1a1c22;
-  background: none;
-  -webkit-text-fill-color: currentColor;
-  animation: none;
-}
 html[data-theme="light"] .title-screen .welcome-brand-lockup {
   background:
     linear-gradient(180deg, #ffffff, transparent 42%),
@@ -610,8 +573,6 @@ html[data-theme="light"] .title-screen .welcome-steps li { background: #f7f4ee; 
   .title-screen .welcome-copy h1 { font-size: clamp(34px, 4vw, 48px); }
 }
 @media (max-width: 480px) {
-  .title-screen .welcome-nav .p60-mark { width: 44px; height: auto; }
-  .title-screen .welcome-brand-name { font-size: 16px; }
   .metal-durations li,
   .metal-durations li[data-mins="60"],
   .metal-durations li[data-mins="30"],

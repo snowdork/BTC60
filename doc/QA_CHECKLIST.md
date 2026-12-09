@@ -42,7 +42,7 @@ Google verifier suite skips, install the project requirements and repeat it.
 If loopback sockets are restricted, distinguish that environment error from an
 assertion failure; repeat the affected temporary fixtures where sockets work.
 
-Python Playwright is the primary browser suite: expect 60 checks across desktop
+Python Playwright is the primary browser suite: expect 64 checks across desktop
 and mobile, with no automatic retries. Preserve its JUnit report and any failure
 artifacts under `test-results/e2e_python/`. The
 [TypeScript account suite](TEST_GUIDE.md#typescript-playwright-backup) is an
@@ -101,7 +101,9 @@ whether the data is mocked. Use current, completed, pending and upcoming plays.
   in 60, 15, 30, 5 order on one axis, including all twelve five-minute cards.
   Narrow screens scroll the chart and rows together; duration labels stay pinned
   and Now reveals the current segment. Historical cards retain dates across midnight.
-- Up/Down shortcuts preselect a side and open review. They do not place orders.
+- Up/Down shortcuts preselect a side and open the Predict pane. They do not place
+  orders; only the pane's `PREDICT UP · N%` / `PREDICT DOWN · N%` button does.
+  Choosing a side with no amount flashes only the credits field.
   Main Predict and both shortcuts disable on stale/disconnected/paused feeds,
   unavailable benchmarks, or the five-second cutoff. Read-only Result/Details
   remain usable.
@@ -117,7 +119,8 @@ whether the data is mocked. Use current, completed, pending and upcoming plays.
   feed readiness passes. The HUD Last-6 strip reflects settled contest results.
 - Changing data updates the UI, while an identical update causes no detail-view
   DOM mutations. Replacing account data updates saved prediction tags; logout
-  clears them. Short durations, long Interval plays and minute/hour rollovers
+  clears them. Each open prediction has its own Interval HUD tag with hover
+  details; opposite sides never collapse into a Mixed summary. Short durations, long Interval plays and minute/hour rollovers
   remain correct.
 - Stable header ticks do not rescan settled history or rewrite duration labels.
   Account events, replaced snapshots, interval starts/ends and backwards clock
@@ -129,7 +132,7 @@ whether the data is mocked. Use current, completed, pending and upcoming plays.
 Use mocked provider fixtures for deterministic cutoff, outage and retry cases.
 Use a separate end-to-end check for live provider and public HTTPS behavior.
 
-- Confirm accepts any stake of at least 1 credit within the available balance
+- Predict Now accepts any stake of at least 1 credit within the available balance
   (daily 10k plus unlocked hourly grants). Replaying the same request ID does
   not create/spend twice. A late, stale or invalid order has no wallet effect.
   Inspect authoritative saved execution terms.

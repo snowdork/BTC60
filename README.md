@@ -13,10 +13,10 @@ Predict60 is a buildless web app for prediction fans: hourly direction plays wit
 - **Complete-hour workspace:** inspect open, upcoming, and completed intervals without hiding duration tiers; navigate previous hours and return to the current hour.
 - **Interval and Hour views:** Interval opens by default with one 5-, 15-, 30-, or 60-minute play. Hour shows all duration tiers. Use the title-bar view controls or double-click a card to switch views; single-click segment and duration selections stay in the current view.
 - **Readable interval cards:** UTC time, starting/live or closing prices, actual movement, model estimates, and saved execution terms stay together. Missing values use placeholders; confirmed results have a green/red outcome arrow.
-- **Top HUD:** pinned player name (ten displayed characters), C$ game-coin balance, local/UTC clocks, Interval/Hour controls, theme switch and account menu. Compact screens wrap the controls across rows. Larger coin icons replace repeated ticker labels.
+- **Top HUD:** pinned player name (ten displayed characters), C$ game-coin balance, local/UTC clocks, Interval/Hour controls, theme switch and account menu. Compact screens wrap the controls across rows. Interval timers and coin tiles (icon with ticker) share one compact row on wide screens and stack on narrow ones; the selected timer has a bold glowing ring.
 - **Live market context:** Hour overlays the selected coin, USD price and hourly movement on the chart. Interval shows the selected duration clock, coin icon and UTC range together with its prices and prediction controls. Green/red minute candles and matching trend arrows retain gaps for missing data.
-- **Points predictions:** choose Up or Down, set a budget, and review fractional shares, cost, possible return, and potential profit. Segment percentages estimate outcomes; the ticket shows the contract quote and execution terms.
-- **Live confirmation:** review follows the market; the server executes at its current model price within your budget. Final quantity and return can differ from review.
+- **Points predictions:** choose Up or Down, set a budget (1 / 10 / 100 / 1000 / MAX presets; the credits field flashes until you enter one), and see fractional shares, cost, possible return, and potential profit. Segment percentages estimate outcomes; the Predict pane shows the contract quote and execution terms.
+- **One-step Predict Now:** the green `PREDICT UP · 62%` or red `PREDICT DOWN · 38%` button places the order directly; the server executes at its current model price within your budget, so final quantity and return can differ slightly from the quote. Each open prediction gets its own green/red tag with hover details.
 - **Persistent accounts:** signup/login, password changes, 1,000 hourly contest credits, saved predictions, and automatic settlement backed by SQLite.
 - **Portfolio tracking:** pending orders, wins, losses, returns, and realized profit/loss, with committed funds shown separately.
 - **Display controls:** light/dark themes, black chart backgrounds, aligned time markers, and 60, 15, 30, and 5-minute rows on the same hourly scale. Narrow screens scroll the chart and all rows together.
@@ -303,9 +303,9 @@ node --check src/frontend/app.js
 node --check src/frontend/btc-chart.js
 ```
 
-Python Playwright is the primary browser test suite. It covers 17 account and
-13 terminal-navigation scenarios on desktop Chromium and emulated Pixel 7,
-for 60 checks. Install its dependencies and browser before the first run:
+Python Playwright is the primary browser test suite. It covers 18 account and
+14 terminal scenarios on desktop Chromium and emulated Pixel 7,
+for 64 checks. Install its dependencies and browser before the first run:
 
 ```bash
 python3 -m venv .venv

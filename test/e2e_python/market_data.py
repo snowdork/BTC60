@@ -39,6 +39,8 @@ def install_market_data(page: Page):
         assert symbol in PRICES, f'Unexpected instrument: {symbol}'
         if parts[2] == 'ticker':
             data = {'price': str(PRICES[symbol]), 'time': NOW.isoformat()}
+        elif parts[2] == 'trades':
+            data = []
         else:
             assert parts[2] == 'candles', url.path
             query = parse_qs(url.query)
@@ -68,6 +70,7 @@ def install_market_data(page: Page):
 
         socket.on_message(receive)
 
+    page.add_locator_handler(page.locator('#announce-dialog[open]'), lambda dialog: dialog.locator('#announce-close').click())
     page.route('https://api.exchange.coinbase.com/products/**', provider_response)
     page.route('**/api/pricing-history?*', pricing_history)
     page.route_web_socket(re.compile(r'.*'), subscribe)

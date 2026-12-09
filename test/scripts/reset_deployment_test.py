@@ -1,10 +1,16 @@
 """Verify deployment database selection without changing real deployments."""
+import contextlib
 import importlib.util
+import io
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
+import backup_database
 
 spec = importlib.util.spec_from_file_location('reset_deployment', Path(__file__).resolve().parents[2] / 'scripts/reset_database.py')
 reset = importlib.util.module_from_spec(spec)
@@ -79,6 +85,38 @@ class DeploymentResetTest(unittest.TestCase):
             self.assertEqual(command[-1], 'usernames')
             self.assertNotIn('--confirm-reset', command)
             self.assertIn('PREDICT60_DB=/app/data/live.sqlite3', command)
+
+    def test_service_backup_does_not_stop_the_service(self):
+        with patch.object(backup_database, 'reset_service') as service:
+            self.assertEqual(backup_database.main(['--service', '--backup-dir', '/var/backups/predict60']), 0)
+        self.assertEqual(service.call_args.kwargs['command_name'], 'backup')
+        self.assertEqual(service.call_args.kwargs['extra_args'], ['--backup-dir', '/var/backups/predict60'])
+
+    def test_local_backup_passes_the_destination_without_resetting(self):
+        with patch.object(backup_database.subprocess, 'run') as run:
+            self.assertEqual(backup_database.main(['--local', '--backup-dir', '/tmp/p60-backups']), 0)
+        command = run.call_args.args[0]
+        self.assertIn('backup', command)
+        self.assertNotIn('--confirm-reset', command)
+        self.assertEqual(command[command.index('--backup-dir') + 1], '/tmp/p60-backups')
+
+    def test_docker_backup_copies_the_reported_file_without_stopping(self):
+        info = {'Id': 'container-id', 'maintenance_stdout': 'Backup saved: /app/data/backups/p60-1.sqlite3\n'}
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.object(backup_database, 'reset_docker', return_value=info) as run, \
+                patch.object(backup_database.subprocess, 'run') as copy, \
+                patch.object(backup_database.os, 'chmod') as mode:
+            self.assertEqual(backup_database.main(['--docker', '--copy-to', folder]), 0)
+        self.assertEqual(run.call_args.kwargs['command_name'], 'backup')
+        self.assertTrue(run.call_args.kwargs['capture'])
+        self.assertEqual(copy.call_args.args[0][:2], ['docker', 'cp'])
+        self.assertEqual(copy.call_args.args[0][2], 'container-id:/app/data/backups/p60-1.sqlite3')
+        mode.assert_called_once()
+        self.assertEqual(mode.call_args.args[1], 0o600)
+
+    def test_copy_to_is_rejected_for_a_local_database(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            backup_database.main(['--local', '--copy-to', '/tmp'])
 
     def test_ambiguous_docker_selection_does_not_stop_anything(self):
         with patch.object(reset, 'output', return_value=''), patch.object(reset.subprocess, 'run') as run:

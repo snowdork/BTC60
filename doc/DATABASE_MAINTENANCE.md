@@ -13,6 +13,11 @@ python3 scripts/database.py status
 # Consistent SQLite backup, including committed WAL data; safe while server runs.
 python3 scripts/database.py backup
 
+# Same backup for the running Docker app (default), systemd service, or checkout.
+bash scripts/backup-database.sh
+bash scripts/backup-database.sh --service --backup-dir /var/backups/predict60
+bash scripts/backup-database.sh --local
+
 # Full reinitialization: automatic backup, then clear account/order data and
 # restore coins from coins.seed.json. Requires this explicit flag.
 python3 scripts/database.py reset --confirm-reset
@@ -56,6 +61,10 @@ The local script requires an existing local Docker deployment. For a direct
 Python development server, stop that server and use the existing
 `bash scripts/reset-database.sh --local --confirm-reset` instead; that command
 leaves the Python server stopped.
+
+`scripts/recover_db.sh --confirm-reset` is the same VPS reset. It backs up and
+empties the VPS database, then starts that app. It does not restore an older
+backup file.
 
 ## Manual VPS Docker reset procedure
 

@@ -28,10 +28,6 @@
     categoryLink.href=`categories.html?desk=${encodeURIComponent(category.id)}`;
     categoryLink.title=`Browse categories · ${category.name} selected`;
     document.title=`${category.name} desk · Predict60`;
-    const deskCategory=document.getElementById('market-desk-category');
-    const deskUnit=document.getElementById('market-desk-unit');
-    if(deskCategory)deskCategory.textContent=`${category.name} desk`;
-    if(deskUnit)deskUnit.textContent=category.unit||'USD';
     picker.setAttribute('aria-label',`Choose ${category.name} instrument`);
     document.querySelector('.market-workspace').setAttribute('aria-label',`${category.name} prediction markets`);
     window.Predict60MarketConfig=data.marketConfig;

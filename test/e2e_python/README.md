@@ -1,8 +1,8 @@
 # Python Playwright browser tests
 
 This is the primary browser test suite for routine development and release
-validation. It covers 17 account scenarios and 13 terminal-navigation scenarios.
-Each scenario runs on desktop Chromium and emulated Pixel 7, for 60 checks in
+validation. It covers 18 account scenarios and 14 terminal scenarios.
+Each scenario runs on desktop Chromium and emulated Pixel 7, for 64 checks in
 total. The suite uses pytest and Playwright's synchronous Python API; Node.js is
 not required.
 
@@ -70,13 +70,16 @@ when needed.
 `test_terminal.py` covers entry through Crypto, dormant Oil/Weather categories,
 the player HUD and clocks, coin preference persistence, short Hour-grid
 durations, Interval/Hour switching, single/double-click card navigation,
-completed/upcoming intervals, previous-hour history and return to Live, theme
-persistence, the navigation menu, and recovery after catalog failure.
+completed/upcoming intervals, previous-hour history and return to Live, the
+Predict pane up to submission (Shares available balance, 1/10/100/1000/MAX
+presets, the credits field flashing only after Up or Down is chosen, and the
+`PREDICT UP · 62%` side label), theme persistence, the navigation menu, and
+recovery after catalog failure.
 Interval-only long plays, splash sky coins and Prediction-Den chrome are covered
 by frontend unit tests and `test/e2e/splash.spec.ts` (see the test guide).
 
-`market_data.py` supplies fixed Coinbase-style ticker, candle, pricing-history
-and WebSocket responses. Accounts and the coin catalog continue to use the real
+`market_data.py` supplies fixed Coinbase-style ticker, candle, empty trade-trail,
+pricing-history and WebSocket responses. Accounts and the coin catalog continue to use the real
 local API. Browser time is fixed at November 15, 2026, 12:17:30 UTC, while server
 time is unchanged. These fixtures test chart/navigation behavior; order and
 settlement tests will require coordinated browser/server time and backend

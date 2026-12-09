@@ -31,10 +31,12 @@ test('recentPredictionTrend keeps the latest six settled contest results',()=>{
   {...base,id:'d',market_id:'5-2',settled_at:30,mode:'practice'},
   {...base,id:'e',market_id:'30-1',settled_at:20},
   {...base,id:'f',market_id:'720-0',settled_at:60,outcome:'down',payout_cents:0},
-  {...base,id:'g',market_id:'1440-0',settled_at:70},
+  {...base,id:'g',market_id:'1440-0',settled_at:70,strike:100,close_price:100.5},
   {...base,id:'h',market_id:'15-0',settled_at:null},
  ],{limit:6});
  assert.deepEqual(rows.map(row=>row.id),['g','f','b','c','e','a']);
+ assert.equal(rows[0].strike,100,'start price is kept for the HUD move %');
+ assert.equal(rows[0].close,100.5,'close price is kept for the HUD move %');
  assert.equal(rows[0].interval,'24h');
  assert.equal(rows[0].won,true);
  assert.equal(rows[0].amount,'+10.00');
@@ -76,14 +78,13 @@ test('long interval ids are day-relative and formatRemaining is shared',()=>{
  assert.equal(intervalProgress(5,Date.UTC(2026,10,2,17,29,59)).status,'open');
  assert.equal(intervalProgress(5,Date.UTC(2026,10,2,17,25),{startsAt:Date.UTC(2026,10,2,17,20),endsAt:Date.UTC(2026,10,2,17,25)}).status,'settled');
  assert.equal(intervalProgress(5,Date.UTC(2026,10,2,17,25),{startsAt:Date.UTC(2026,10,2,17,20),endsAt:Date.UTC(2026,10,2,17,25)}).fraction,1);
- assert.deepEqual(DEFAULT_STAKE_PRESETS,[10,100,1000,10000]);
- assert.deepEqual(stakePresets(20000),[10,100,1000,10000],'balances over 10k keep the default ladder');
- assert.deepEqual(stakePresets(10000),[10,100,1000,10000]);
- assert.deepEqual(stakePresets(5000),[5,50,500,5000]);
- assert.deepEqual(stakePresets(2500),[2,25,250,2500]);
- assert.deepEqual(stakePresets(999),[1,9,99,999]);
+ assert.deepEqual(DEFAULT_STAKE_PRESETS,[1,10,100,1000]);
+ assert.deepEqual(stakePresets(20000),[1,10,100,1000],'large balances keep the full ladder');
+ assert.deepEqual(stakePresets(1000),[1,10,100,1000]);
+ assert.deepEqual(stakePresets(999.99),[1,10,100],'amounts above the balance are dropped');
  assert.deepEqual(stakePresets(100),[1,10,100]);
- assert.deepEqual(stakePresets(3),[1,3]);
+ assert.deepEqual(stakePresets(9.5),[1]);
+ assert.deepEqual(stakePresets(0.5),[]);
  assert.deepEqual(stakePresets(0),[]);
  assert.equal(fineTrailStep(5),5000);
  assert.equal(fineTrailStep(15),5000);

@@ -149,7 +149,10 @@ python3 scripts/restart-server.py
 
 `status` checks integrity and reports table/catalog counts. `backup` uses SQLite's
 backup API and checks the copy; it can run while the server is active. Its default
-destination is a `backups` folder beside the database. `init` creates or migrates
+destination is a `backups` folder beside the database. A failed copy is deleted
+rather than left behind. `bash scripts/backup-database.sh` runs that backup
+against Docker, `--service`, or `--local` without stopping the app. For Docker,
+`--copy-to DIRECTORY` also copies the new file onto the host. `init` creates or migrates
 the database without deleting existing account data and requires a stopped server.
 
 Options include `--db PATH` and, for backup, `--backup-dir PATH`. Use the same

@@ -39,19 +39,37 @@ def readonly(path):
     return sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)
 
 
+def integrity_ok(connection):
+    """Return whether SQLite reports this connection's database as intact."""
+    return connection.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+
+
 def backup(path, directory=None):
-    """Create a consistent SQLite backup with private permissions without modifying the source database."""
+    """Create a consistent SQLite backup with private permissions without changing saved data."""
+    if not path.is_file():
+        raise ValueError(f'Database does not exist: {path}. Run init first.')
     directory = directory or path.parent / 'backups'
     directory.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
     target = directory / f'{path.stem}-{stamp}-{secrets.token_hex(3)}.sqlite3'
-    # SQLite's backup API includes committed WAL data, unlike copying the file.
-    with closing(readonly(path)) as source:
-        with closing(sqlite3.connect(target)) as destination:
-            os.chmod(target, 0o600)
-            source.backup(destination)
-            if destination.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
-                raise ValueError('Backup integrity check failed; reset was not performed.')
+    # A query-only connection can still create the WAL shared-memory file, which a
+    # mode=ro open cannot do when that file is absent. The backup API then copies
+    # committed WAL pages instead of only the main file.
+    previous_umask = os.umask(0o077)
+    try:
+        source = sqlite3.connect(path)
+        source.execute('PRAGMA query_only=ON')
+        try:
+            with closing(source), closing(sqlite3.connect(target)) as destination:
+                os.chmod(target, 0o600)
+                source.backup(destination)
+                if not integrity_ok(destination):
+                    raise ValueError('Backup integrity check failed.')
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
+    finally:
+        os.umask(previous_umask)
     return target
 
 
@@ -99,13 +117,18 @@ def reset(path):
                 print(f'Backup saved: {saved}')
             with closing(sqlite3.connect(fresh)) as source, closing(sqlite3.connect(path)) as destination:
                 source.backup(destination)
-                for table in ('users', 'sessions', 'predictions', 'settlements'):
+                destination.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+                cleared = ('users', 'sessions', 'google_identities', 'signup_events', 'predictions', 'settlements',
+                           'contest_entries', 'contest_results', 'contest_prizes', 'contest_hour_grants', 'contest_day_grants')
+                for table in cleared:
+                    if not destination.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                        continue
                     count = destination.execute(f'SELECT count(*) FROM {table}').fetchone()[0]
                     if count:
                         raise ValueError(f'Reset verification failed: {table} still contains {count} rows.')
                     print(f'{table}: {count}')
             os.chmod(path, 0o600)
-    print('Database reset. Users, sessions, predictions, and settlements cleared; category and instrument seeds restored.')
+    print('Database reset. Accounts, sessions, predictions, settlements, and contest records cleared; category and instrument seeds restored.')
 
 
 def main():

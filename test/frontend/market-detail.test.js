@@ -44,8 +44,12 @@ test('single play aligns chart, coin and red timer to the selected interval',()=
  assert.equal(h.get('hour-overview').hidden,true);
  assert.equal(h.get('detail-title').textContent,'Bitcoin price chart');
  assert.equal(h.get('market-detail').dataset.state,'live');
- assert.equal(h.get('play-now-label').textContent,'LIVE · NOW');
+ assert.equal(h.get('play-now-label').textContent,'');
+ assert.equal(h.get('play-now-label').hidden,true);
  assert.equal(h.get('play-now-label').className,'');
+ assert.equal(h.get('play-start-price').hidden,false);
+ assert.equal(h.get('play-now-text').textContent,'Now');
+ assert.equal(h.get('play-now-value').textContent,'$101.00');
  assert.equal((h.get('detail-cards').innerHTML.match(/data-detail-index=/g)||[]).length,1);
  assert.equal(h.field(0,'coin-name').textContent,'BTC');
  assert.equal(h.field(0,'coin-name').hidden,!!h.model.coin.icon);
@@ -468,9 +472,41 @@ test('your open bet stamps the Interval HUD and chart edge',()=>{
  const predictions=[{id:'hud-bet',mode:'contest',coin:'BTC',market_id:'15-1',starts_at:start,ends_at:start+900,side:'up',cost_cents:2500,cents:55,settled_at:null}];
  const h=detailHarness({predictions});
  assert.equal(h.get('play-your-bet').hidden,false);
- assert.match(h.get('play-your-bet').textContent,/Your bet · ↑ Up · 25\.00 credits @ 55%/);
- assert.equal(h.get('play-your-bet').dataset.direction,'up');
+ const [tag]=h.get('play-your-bet').children;
+ assert.equal(tag.className,'play-bet-tag up');
+ assert.equal(tag.children[0].textContent,'↑ Up · 25.00 @ 55%');
+ assert.match(tag.attrs['aria-label'],/Stake: 25\.00 credits/);
  assert.equal(h.get('play-chart-frame').dataset.yourSide,'up');
+});
+
+test('each open bet gets its own HUD tag with hover details instead of a Mixed summary',()=>{
+ const start=Date.UTC(2026,10,2,17,15)/1000;
+ const predictions=[
+  {id:'a',mode:'contest',coin:'BTC',market_id:'15-1',starts_at:start,ends_at:start+900,side:'up',cost_cents:2500,cents:50,strike:100,created_at:start+60,settled_at:null},
+  {id:'b',mode:'contest',coin:'BTC',market_id:'15-1',starts_at:start,ends_at:start+900,side:'down',cost_cents:1000,cents:40,strike:100,created_at:start+120,settled_at:null}];
+ const h=detailHarness({predictions});
+ const tags=h.get('play-your-bet').children;
+ assert.deepEqual(tags.map(tag=>tag.className),['play-bet-tag up','play-bet-tag down']);
+ assert.deepEqual(tags.map(tag=>tag.children[0].textContent),['↑ Up · 25.00 @ 50%','↓ Down · 10.00 @ 40%']);
+ assert.doesNotMatch(tags.map(tag=>tag.children[0].textContent).join(' '),/Mixed/);
+ const rows=tags[0].children[1].children.map(row=>row.children.map(cell=>cell.textContent));
+ assert.deepEqual(rows,[['Prediction','↑ Up'],['Stake','25.00 credits'],['Share price','50% · 0.50 credits'],['Shares','50.00'],['Pays if correct','50.00 credits · +25.00'],['Start price','$100.00'],['Placed','17:16:00 UTC']]);
+ assert.equal(h.get('play-chart-frame').dataset.yourSide,'');
+});
+
+test('settled predictions keep their own tags with a Won or Lost outline and label',()=>{
+ const start=Date.UTC(2026,10,2,17,15)/1000;
+ const predictions=[
+  {id:'win',mode:'contest',coin:'BTC',market_id:'15-1',starts_at:start,ends_at:start+900,side:'up',cost_cents:2500,cents:50,strike:100,close_price:101,payout_cents:5000,created_at:start+60,settled_at:start+900,outcome:'up'},
+  {id:'loss',mode:'contest',coin:'BTC',market_id:'15-1',starts_at:start,ends_at:start+900,side:'down',cost_cents:1000,cents:40,strike:100,close_price:101,payout_cents:0,created_at:start+120,settled_at:start+900,outcome:'up'}];
+ const h=detailHarness({predictions});
+ const tags=h.get('play-your-bet').children;
+ assert.equal(h.get('play-your-bet').hidden,false);
+ assert.deepEqual(tags.map(tag=>tag.className),['play-bet-tag up won','play-bet-tag down lost']);
+ assert.deepEqual(tags.map(tag=>tag.children[0].textContent),['↑ Up · 25.00 @ 50% · Won','↓ Down · 10.00 @ 40% · Lost']);
+ const rows=tags[1].children[1].children.map(row=>row.children.map(cell=>cell.textContent));
+ assert.deepEqual(rows.filter(([key])=>['Result','Close','Returned'].includes(key)),[['Result','Lost'],['Close','$101.00'],['Returned','0.00 credits']]);
+ assert.equal(h.get('play-chart-frame').dataset.yourSide,'');
 });
 
 test('duration changes return to the current play and coin switches refresh identity',()=>{
