@@ -518,10 +518,14 @@ html[data-theme="light"] .duration-timer-face b{color:#1a1c22;text-shadow:none}
 }
 .terminal-page .terminal-topbar.hud-topbar>.play-controls .coin-selection .coin-button{
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
- flex:0 0 var(--selector-size);width:var(--selector-size);max-width:var(--selector-size);min-width:var(--selector-size);height:var(--selector-size);min-height:var(--selector-size);aspect-ratio:1;padding:0;border-width:0;border-radius:9px;box-shadow:inset 0 0 0 1px var(--border);
- font:700 9px/1 'Space Grotesk',sans-serif;letter-spacing:.04em;box-sizing:border-box;
+ flex:0 0 var(--selector-size);width:var(--selector-size);max-width:var(--selector-size);min-width:var(--selector-size);height:var(--selector-size);min-height:var(--selector-size);aspect-ratio:1;padding:7px;border-width:0;border-radius:11px;box-shadow:inset 0 0 0 1px var(--border);
+ font:700 9px/1 'Space Grotesk',sans-serif;letter-spacing:.04em;box-sizing:border-box;position:relative;overflow:visible;
 }
-.terminal-page .terminal-topbar.hud-topbar>.play-controls .coin-selection .coin-button img{width:100%!important;height:100%!important;object-fit:contain}
+.terminal-page .terminal-topbar.hud-topbar>.play-controls .coin-selection .coin-button img{width:100%!important;height:100%!important;object-fit:contain;border-radius:6px}
+.terminal-page .terminal-topbar.hud-topbar>.play-controls .coin-selection .coin-button[aria-pressed="true"]{box-shadow:none;background:transparent}
+.terminal-page .terminal-topbar.hud-topbar>.play-controls .coin-selection .coin-button[aria-pressed="true"]::before{
+ content:'';position:absolute;inset:0;z-index:3;border:3px solid var(--metal-gold,#e4c56b);border-radius:inherit;pointer-events:none;
+}
 .terminal-page .terminal-topbar.hud-topbar>.play-controls .coin-selection .coin-button span[hidden]{display:none}
 .terminal-page .terminal-topbar.hud-topbar>.play-controls .coin-selection .coin-button span:not([hidden]){display:block}
 @media(max-width:1000px){
@@ -535,7 +539,7 @@ html[data-theme="light"] .duration-timer-face b{color:#1a1c22;text-shadow:none}
  .terminal-page .terminal-topbar.hud-topbar>.play-controls .detail-durations,
  .terminal-page .terminal-topbar.hud-topbar>.play-controls .long-durations{gap:5px}
  .terminal-page .terminal-topbar.hud-topbar>.play-controls .coin-selection .coin-picker{gap:4px}
- .terminal-page .terminal-topbar.hud-topbar>.play-controls .coin-selection .coin-button{padding:0;gap:0;font-size:8px}
+ .terminal-page .terminal-topbar.hud-topbar>.play-controls .coin-selection .coin-button{padding:5px;gap:0;font-size:8px}
 }
 @media(max-width:480px){
  .terminal-page .terminal-topbar.hud-topbar>.play-controls .coin-selection .play-duration-picker{padding:12px 4px;gap:4px}
