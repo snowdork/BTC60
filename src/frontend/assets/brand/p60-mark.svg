@@ -1,6 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 136 86" role="img" aria-labelledby="title desc">
   <title id="title">P60</title>
-  <desc id="desc">P60 mark: metal P60 plate flanked by a red down arrow and a green up arrow, with red and green interval dots above and below.</desc>
+  <desc id="desc">P60 mark: metal P60 plate flanked by a red down arrow and a green up arrow. Top interval dots cycle red and green with the wordmark; bottom dots stay alternating.</desc>
+  <style>
+    .p60-top-dots circle{animation:p60-dot-cycle 2.4s ease-in-out infinite}
+    .p60-top-dots circle:nth-child(even){animation-delay:-1.2s}
+    @keyframes p60-dot-cycle{
+      0%,40%,100%{fill:#ff2f55}
+      50%,90%{fill:#1fd96a}
+    }
+    @media (prefers-reduced-motion: reduce){
+      .p60-top-dots circle{animation:none}
+      .p60-top-dots circle:nth-child(even){fill:#1fd96a}
+    }
+  </style>
   <defs>
     <linearGradient id="p60-plate" x1="0" y1="0" x2="0" y2="1">
       <stop stop-color="#4a5568"/>
@@ -38,8 +50,8 @@
     </linearGradient>
   </defs>
 
-  <!-- interval dots: top and bottom rows -->
-  <g>
+  <!-- interval dots: top row cycles with the wordmark; bottom row stays put -->
+  <g class="p60-top-dots">
     <circle cx="32" cy="6" r="2" fill="#ff2f55"/>
     <circle cx="44" cy="5" r="2" fill="#1fd96a"/>
     <circle cx="56" cy="4.3" r="2" fill="#ff2f55"/>
@@ -47,6 +59,8 @@
     <circle cx="80" cy="4.3" r="2" fill="#ff2f55"/>
     <circle cx="92" cy="5" r="2" fill="#1fd96a"/>
     <circle cx="104" cy="6" r="2" fill="#ff2f55"/>
+  </g>
+  <g>
     <circle cx="32" cy="80" r="2" fill="#1fd96a"/>
     <circle cx="44" cy="81" r="2" fill="#ff2f55"/>
     <circle cx="56" cy="81.7" r="2" fill="#1fd96a"/>

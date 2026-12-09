@@ -405,6 +405,39 @@
     });
     renderActiveMoves();
   }
+  /** Interval clock and coin icon for the top row of an Active or Last 6 chip. */
+  function chipIdentity(minutes,coinSymbol){
+    const row=document.createElement('span');
+    row.className='hud-chip-identity';
+    const model=window.PredictModel;
+    const clock=document.createElement('span');
+    clock.className='interval-clock hud-chip-clock';
+    clock.dataset.duration=String(minutes);
+    clock.setAttribute('role','img');
+    clock.setAttribute('aria-label',`${model.durationPhrase?.(minutes)||`${minutes}-minute`} interval`);
+    const value=document.createElement('strong');
+    value.setAttribute('aria-hidden','true');
+    value.textContent=model.durationValueLabel?.(minutes)??String(minutes);
+    const unit=document.createElement('small');
+    unit.setAttribute('aria-hidden','true');
+    unit.textContent=(model.durationUnitLabel?.(minutes)||'min').toUpperCase();
+    clock.append(value,unit);
+    const coin=window.PredictCoins?.getCoin?.(coinSymbol);
+    const icon=document.createElement('img');
+    icon.className='hud-chip-coin';
+    icon.alt=coin?.name||coinSymbol||'';
+    icon.width=18;icon.height=18;
+    const fallback=document.createElement('span');
+    fallback.className='hud-chip-coin-fallback';
+    fallback.textContent=coinSymbol||'';
+    if(coin?.icon){
+      icon.src=coin.icon;
+      icon.addEventListener('error',()=>{icon.hidden=true;fallback.hidden=false;});
+      fallback.hidden=true;
+    }else icon.hidden=true;
+    row.append(clock,icon,fallback);
+    return row;
+  }
   /** Paint a compact Active strip in the sticky HUD for open predictions. */ function renderActiveBets(){
     const strip=$('active-bets'),list=$('active-bets-list'),count=$('active-bets-count');
     if(!strip||!list)return;
@@ -434,8 +467,6 @@
       mark.textContent=p.side==='up'?'↑':'↓';
       const meta=document.createElement('span');
       meta.className='hud-trend-meta';
-      const headline=document.createElement('strong');
-      headline.textContent=`${p.coin} · ${window.PredictModel.formatPlayBadge(p.minutes)}`;
       const stake=document.createElement('small');
       stake.className='hud-active-stake';
       stake.textContent=money(p.cost);
@@ -448,7 +479,7 @@
       move.hidden=!movement;
       move.textContent=movement?moveText(movement):'';
       move.dataset.direction=movement?.direction||'';
-      meta.append(headline,stake,move,time);
+      meta.append(chipIdentity(p.minutes,p.coin),stake,move,time);
       const sr=document.createElement('span');
       sr.className='sr-only';
       sr.textContent=`Active ${p.side==='up'?'Up':'Down'} ${p.coin} ${window.PredictModel.formatPlayBadge(p.minutes)} ${money(p.cost)}`;
@@ -565,11 +596,9 @@
       mark.textContent=row.won?'▲':'▼';
       const meta=document.createElement('span');
       meta.className='hud-trend-meta';
-      const interval=document.createElement('strong');
-      interval.textContent=row.interval;
       const amount=document.createElement('small');
       amount.textContent=row.amount;
-      meta.append(interval,amount);
+      meta.append(chipIdentity(row.minutes,row.coin),amount);
       if(movement){
         const move=document.createElement('small');
         move.className='hud-trend-move';
@@ -579,7 +608,7 @@
       }
       const sr=document.createElement('span');
       sr.className='sr-only';
-      sr.textContent=`${row.won?'Win':'Loss'} ${row.interval} ${row.amount}`;
+      sr.textContent=`${row.won?'Win':'Loss'} ${row.coin} ${row.interval} ${row.amount}`;
       item.append(mark,meta,sr);
       return item;
     }));

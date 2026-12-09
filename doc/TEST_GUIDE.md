@@ -410,7 +410,8 @@ and order execution require separate checks.
 1. Reload the terminal. The title bar reads **Interval | Hour**, with Interval
    selected. Confirm the P60 mark (red down arrow left, green up arrow right,
    red/green dots above and below) and the **PREDICT 60** caption whose letters
-   cycle red/green (static alternation under reduced motion), coin icon beside the
+   cycle red/green together with the top dots (static alternation under reduced
+   motion; bottom dots stay fixed), coin icon beside the
    price, signed hourly dollar/percentage movement, and a single credits value.
    Switching coins must update the icon and price without overlapping controls.
 2. Select Hour. No duration button or segment should remain highlighted. Choose

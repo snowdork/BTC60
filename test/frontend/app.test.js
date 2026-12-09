@@ -336,6 +336,10 @@ test('active bets HUD lists open predictions with side and stake',()=>{
   assert.equal(nodes.get('active-bets-list').children.length,2);
   const firstButton=nodes.get('active-bets-list').children[0].children.find(child=>child.tagName==='button');
   assert.match(firstButton.className,/hud-active-item up/);
+  const identity=button=>button.children.find(child=>child.className==='hud-trend-meta').children.find(child=>child.className==='hud-chip-identity');
+  const btcIdentity=identity(firstButton);
+  assert.equal(btcIdentity.children.find(child=>child.className==='interval-clock hud-chip-clock').dataset.duration,'15');
+  assert.equal(btcIdentity.children.find(child=>child.className==='hud-chip-coin-fallback').textContent,'BTC');
   const moveOf=button=>button.children.find(child=>child.className==='hud-trend-meta').children.find(child=>child.className==='hud-trend-move');
   assert.equal(moveOf(firstButton).textContent,'↑ +1.50%','the selected coin shows its live move since start');
   assert.equal(moveOf(firstButton).dataset.direction,'up');

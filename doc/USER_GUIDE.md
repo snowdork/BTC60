@@ -43,8 +43,10 @@ files alone cannot provide accounts, live orders, or settlement.
 
 One integrated, pinned HUD contains the title bar, time intervals and coin
 selector. The P60 mark has a red down arrow on the left and a green up arrow on
-the right; the **PREDICT 60** caption beneath it cycles its letters between red
-and green. The title bar groups that logo, one illuminated player/coin
+the right. The red and green dots along the top of the mark cycle with the
+**PREDICT 60** caption: each letter and each top dot swaps between red and green
+together, with neighbours holding the opposite colour. The bottom dots stay
+alternating. The title bar groups that logo, one illuminated player/coin
 readout, view controls, local/UTC clocks, and account menu. The mini readout
 combines your name and C$ balance with a steady glow, without flashing. The player name displays at most ten
 characters; hover it to see the full saved name. The **C$** balance is your
@@ -57,9 +59,10 @@ on smaller screens.
 
 Use **Interval / Hour** in the HUD to choose your view. Choose a coin and a
 5-, 15-, 30- or 60-minute play, or an Interval-only 4-, 12- or 24-hour play,
-using the controls within the same pinned HUD. On wide screens the interval
-timers and coin tiles share one compact row; narrower screens place the timers
-above the coins, and all seven timers stay on one line on a phone. The selected
+using the controls within the same pinned HUD. Interval timers and coin tiles
+are centered in that pane, equal in size within each group, and evenly spaced.
+On wide screens they share one row; narrower screens place the timers above the
+coins, and all seven timers stay on one line on a phone. The selected
 timer has a bold, glowing full-circle ring; green/red rings mark intervals where
 you have saved Up/Down predictions.
 In Hour view, the selected coin's icon, USD price and hourly dollar/percentage
@@ -121,8 +124,9 @@ single summary. A settled prediction keeps its tag and adds **Won** or **Lost**,
 with the outline turning green for a win and red for a loss. Hover a tag, or focus it with the keyboard, to see its side,
 stake, share price, shares, payout and profit if correct, starting price and
 placement time. The **Last 6** strip under the graph lists your six most recent
-settled predictions, and **Active predictions** lists pending ones; both show
-each prediction's up/down percentage move in the chip and its tooltip.
+settled predictions, and **Active predictions** lists pending ones. Each chip
+puts the interval clock and coin icon on the top row, and shows the up/down
+percentage move in the chip and its tooltip.
 Finished intervals show **COMPLETED** in green for an Up result or red for Down,
 matching Hour view. Missing settlement candles show a neutral **PENDING** badge.
 The completed result shows the winning direction and percentage change in green
@@ -199,7 +203,8 @@ Missing exact candles leave the result pending until history can be recovered.
 
 The terminal shows pending predictions. Open prediction history from the menu
 or portfolio control to filter All/Pending/Wins/Losses and inspect cost, return
-and profit/loss. Realized profit/loss and win rate use settled predictions only;
+and profit/loss. A settled row shows the same prediction tag as the playfield,
+green **Won** or red **Lost**, including the side, stake, and share price. Realized profit/loss and win rate use settled predictions only;
 pending credit commitments are shown separately.
 
 Account pages check settlement every 15 seconds while visible, and the server

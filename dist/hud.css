@@ -423,11 +423,6 @@ html[data-theme="light"] .hud-topbar .hud-player{box-shadow:inset 0 1px 0 #bdffe
   transform-origin:50% 100%;transform:translate(-50%,-100%) rotate(var(--timer-degrees));
   pointer-events:none;z-index:3;transition:transform .2s linear;
 }
-.interval-clock-hand:after,.duration-timer-hand:after{
-  content:'';position:absolute;left:50%;bottom:-1.5px;width:3.5px;height:3.5px;border-radius:50%;
-  background:#f7f9fc;border:1px solid color-mix(in srgb,var(--duration-color) 55%,#fff);transform:translateX(-50%);
-  box-shadow:0 0 4px color-mix(in srgb,var(--timer-complete) 55%,transparent);
-}
 .duration-timer{
   --timer-progress:0;--timer-degrees:0deg;
   --timer-complete:var(--duration-color);--timer-track:color-mix(in srgb,var(--duration-color) 22%,#ffffff12);

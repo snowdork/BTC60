@@ -36,7 +36,16 @@
       if(coin?.icon){const image=document.createElement('img');image.src=coin.icon;image.alt='';image.width=24;image.height=24;image.style.marginRight='7px';image.style.verticalAlign='middle';image.onerror=/** Handle the error event for the current transport or resource. */ ()=>image.remove();cell.prepend(image);}
       add(p.side==='up'?'↗ Up':'↘ Down').style.color=p.side==='up'?'var(--green)':'#ff6a84';
       add(`${time(p.starts_at)}–${time(p.ends_at)}`,date(p.starts_at));
-      const status=add(''),badge=document.createElement('span');badge.className='badge '+(state==='won'?'green':state==='lost'?'red':'amber');badge.textContent=state==='settling'?'AWAITING SETTLEMENT':state.toUpperCase();status.append(badge);
+      const status=document.createElement('td'),tag=document.createElement('span');
+      if(state==='won'||state==='lost'){
+        const up=p.side==='up',amount=currency.format((p.cost_cents||0)/100);
+        tag.className=`play-prediction-tag ${up?'up':'down'} ${state}`;
+        tag.textContent=`${up?'↑ Up':'↓ Down'} · ${amount} @ ${Number.isFinite(p.cents)?p.cents:'—'}% · ${state==='won'?'Won':'Lost'}`;
+      }else{
+        tag.className='badge amber';
+        tag.textContent=state==='settling'?'Awaiting settlement':'Pending';
+      }
+      status.append(tag);row.append(status);
       add(`${price(p.strike,p.coin)} → ${price(p.close_price,p.coin)}`,settled?`${p.source} · ${time(p.settled_at)} UTC`:`Closing benchmark pending · ${p.pricing_source==='twelvedata'?'Twelve Data live oil':coin?.category==='oil'?'Simulated oil':'Coinbase'}`);
       add(money(p.cost_cents));add(settled?money(p.payout_cents):'—');const profit=add(settled?signed(p.payout_cents-p.cost_cents):'—');if(settled)profit.style.color=p.payout_cents-p.cost_cents>=0?'var(--green)':'var(--red)';
       return row;
