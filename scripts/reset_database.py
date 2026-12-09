@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Reset the checkout, systemd, or Docker database after a consistent backup."""
 import argparse
 import json

@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Reset an explicitly selected Docker profile and restart only after a successful reset."""
 import argparse
 import json
