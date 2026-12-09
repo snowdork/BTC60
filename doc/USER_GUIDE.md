@@ -59,8 +59,9 @@ on smaller screens.
 
 Use **Interval / Hour** in the HUD to choose your view. Choose a coin and a
 5-, 15-, 30- or 60-minute play, or an Interval-only 4-, 12- or 24-hour play,
-using the controls within the same pinned HUD. Interval timers and coin tiles
-are centered in that pane, equal in size within each group, and evenly spaced.
+using the controls within the same pinned HUD. Interval clocks and coin icons
+are the same size, centered in that pane, and evenly spaced. That shared size
+shrinks as the screen gets smaller so the price graph keeps its space.
 On wide screens they share one row; narrower screens place the timers above the
 coins, and all seven timers stay on one line on a phone. The selected
 timer has a bold, glowing full-circle ring; green/red rings mark intervals where
