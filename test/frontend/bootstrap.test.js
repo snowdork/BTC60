@@ -129,6 +129,8 @@ test('duration prediction outlines follow the selected coin, saved directions an
  assert.equal(state(15).dataset.prediction,'none','expired pending predictions lose their outline');
  assert.equal(state(30).dataset.prediction,'mixed');
  model.markets=[{minutes:60,startsAt:(hour+3600)*1000}];result.listeners.get('btc-market-update')();
+ for(const button of result.durationButtons)assert.equal(button.dataset.prediction,Number(button.dataset.detailDuration)===240?'up':'none','multi-hour plays stay outlined after their start hour');
+ model.markets[0].startsAt=(hour+4*3600)*1000;result.listeners.get('btc-market-update')();
  for(const button of result.durationButtons)assert.equal(button.dataset.prediction,'none');
  model.markets[0].startsAt=hour*1000;model.feedMode='demo';result.listeners.get('btc-market-update')();
  for(const button of result.durationButtons)assert.equal(button.dataset.prediction,'none');

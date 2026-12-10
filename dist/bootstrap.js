@@ -60,16 +60,20 @@
         if(prediction.ends_at<=now)continue;
         nextPredictionChange=Math.min(nextPredictionChange,prediction.starts_at>now?prediction.starts_at:prediction.ends_at);
         if(prediction.starts_at>now)continue;
-        const hour=Math.floor(prediction.starts_at/3600)*3600;
-        if(!hourlyPredictions.has(hour))hourlyPredictions.set(hour,new Map());
-        const states=hourlyPredictions.get(hour);
-        states.set(prediction.coin,(states.get(prediction.coin)||0)|(prediction.side==='up'?1:2));
+        const bit=prediction.side==='up'?1:2;
         const minutes=Number(prediction.market_id?.split('-')[0])||(prediction.ends_at-prediction.starts_at)/60;
         const playDurations=window.PredictModel?.PLAY_DURATIONS||[5,15,30,60,240,720,1440];
-        if(!playDurations.includes(minutes))continue;
-        if(!hourlyDurationPredictions.has(hour))hourlyDurationPredictions.set(hour,new Map());
-        const durations=hourlyDurationPredictions.get(hour),key=`${prediction.coin}:${minutes}`;
-        durations.set(key,(durations.get(key)||0)|(prediction.side==='up'?1:2));
+        const key=playDurations.includes(minutes)?`${prediction.coin}:${minutes}`:null;
+        // Multi-hour plays (4h/12h/24h) stay marked in every hour they cover.
+        for(let hour=Math.floor(prediction.starts_at/3600)*3600;hour<prediction.ends_at;hour+=3600){
+          if(!hourlyPredictions.has(hour))hourlyPredictions.set(hour,new Map());
+          const states=hourlyPredictions.get(hour);
+          states.set(prediction.coin,(states.get(prediction.coin)||0)|bit);
+          if(!key)continue;
+          if(!hourlyDurationPredictions.has(hour))hourlyDurationPredictions.set(hour,new Map());
+          const durations=hourlyDurationPredictions.get(hour);
+          durations.set(key,(durations.get(key)||0)|bit);
+        }
       }
     }
     /** Show predictions for the displayed hour independently of the selected coin's inner highlight. */ function renderCoinPredictions(){
