@@ -268,7 +268,7 @@ test('last-hour winner badge requires a finalized first-place result and clears 
   vm.runInContext(source.slice(start,end),context);
   const render=()=>vm.runInContext('renderLastHourScore()',context);
   render();assert.equal(get('last-hour-winner').hidden,false);
-  assert.match(get('last-hour-score').textContent,/270.73 credits/);
+  assert.match(get('last-hour-score').textContent,/\$C 270.73/);
   account.lastHourContest.state='awaiting_settlement';render();assert.equal(get('last-hour-winner').hidden,true);
   account.lastHourContest.state='final';account.lastHourContest.rank=2;render();assert.equal(get('last-hour-winner').hidden,true);
   account.lastHourContest=null;render();assert.equal(get('last-hour-winner').hidden,true);

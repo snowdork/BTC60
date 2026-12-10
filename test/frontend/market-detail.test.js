@@ -83,7 +83,7 @@ test('saved history is indexed once between account updates and refreshes in-pla
  const start=Date.UTC(2026,10,2,17,15)/1000;
  predictions.push({id:'new',mode:'contest',coin:'BTC',market_id:'15-1',starts_at:start,ends_at:start+900,side:'up',cost_cents:1000,cents:60,settled_at:null});
  h.events.get('account-update')();
- assert.equal(h.field(0,'predictions').children[0].textContent,'↑ Up · 10.00 credits @ 60%');
+ assert.equal(h.field(0,'predictions').children[0].textContent,'↑ Up · $C 10.00 @ 60%');
  assert.equal(scanned,2000);
 });
 
@@ -252,13 +252,13 @@ test('saved execution tags match the coin and exact interval, retain their perce
   {...prediction,id:'saved-down',side:'down',cost_cents:850,cents:27}];
  h.events.get('account-update')();
  const labels=()=>h.field(0,'predictions').children.map(tag=>tag.textContent);
- assert.deepEqual(labels(),['↑ Up · 12.50 credits @ 63%','↓ Down · 8.50 credits @ 27%']);
+ assert.deepEqual(labels(),['↑ Up · $C 12.50 @ 63%','↓ Down · $C 8.50 @ 27%']);
  assert.equal(h.field(0,'predictions').hidden,false);
  h.model.estimateChances=()=>({up:71,down:29});h.events.get('btc-chances-update')();
- assert.deepEqual(labels(),['↑ Up · 12.50 credits @ 63%','↓ Down · 8.50 credits @ 27%']);
+ assert.deepEqual(labels(),['↑ Up · $C 12.50 @ 63%','↓ Down · $C 8.50 @ 27%']);
  h.click('play-previous');assert.equal(h.field(0,'predictions').hidden,true);
  h.click('play-next');assert.equal(h.field(0,'predictions').hidden,false);
- assert.equal(labels()[0],'↑ Up · 12.50 credits @ 63%');
+ assert.equal(labels()[0],'↑ Up · $C 12.50 @ 63%');
  h.account.user=null;h.events.get('account-update')();
  assert.equal(h.field(0,'predictions').hidden,true);
 });
@@ -267,9 +267,9 @@ test('initial account data restores prediction tags after a reload',()=>{
  const start=Date.UTC(2026,10,2,17,15)/1000;
  const prediction={id:'restored',mode:'contest',coin:'BTC',market_id:'15-1',starts_at:start,ends_at:start+900,side:'down',cost_cents:100000,cents:42,settled_at:null};
  const h=detailHarness({predictions:[prediction]});
- assert.equal(h.field(0,'predictions').children[0].textContent,'↓ Down · 1,000.00 credits @ 42%');
+ assert.equal(h.field(0,'predictions').children[0].textContent,'↓ Down · $C 1,000.00 @ 42%');
  prediction.settled_at=start+901;prediction.outcome='down';h.events.get('account-update')();
- assert.equal(h.field(0,'predictions').children[0].textContent,'↓ Down · 1,000.00 credits @ 42% · Won');
+ assert.equal(h.field(0,'predictions').children[0].textContent,'↓ Down · $C 1,000.00 @ 42% · Won');
 });
 
 test('the graph never retracts when quotes arrive between timer ticks or the connection briefly reconnects',()=>{
@@ -346,7 +346,7 @@ test('settled prediction prices override chart candles so Won/Lost cannot disagr
  assert.equal(h.field(0,'strike').textContent,'$100.00');
  assert.equal(h.field(0,'price').textContent,'$101.00');
  assert.match(h.get('detail-cards').innerHTML,/play-settlement-arrow up/);
- assert.match(h.field(0,'predictions').children[0].textContent,/↓ Down · 143,391\.22 credits @ 53% · Lost/);
+ assert.match(h.field(0,'predictions').children[0].textContent,/↓ Down · \$C 143,391\.22 @ 53% · Lost/);
 });
 
 test('settled Down win stays consistent when chart candles alone would imply Up',()=>{
@@ -357,7 +357,7 @@ test('settled Down win stays consistent when chart candles alone would imply Up'
  assert.equal(h.field(0,'strike').textContent,'$100.00');
  assert.equal(h.field(0,'price').textContent,'$99.00');
  assert.match(h.get('detail-cards').innerHTML,/play-settlement-arrow down/);
- assert.match(h.field(0,'predictions').children[0].textContent,/↓ Down · 100\.00 credits @ 53% · Won/);
+ assert.match(h.field(0,'predictions').children[0].textContent,/↓ Down · \$C 100\.00 @ 53% · Won/);
  assert.equal(h.get('play-start-guide').attrs.visibility,'visible');
  assert.equal(h.get('play-close-guide').attrs.visibility,'visible');
  assert.equal(h.get('play-close-guide').attrs['data-direction'],'down');
@@ -475,7 +475,7 @@ test('your open bet stamps the Interval HUD and chart edge',()=>{
  const [tag]=h.get('play-your-bet').children;
  assert.equal(tag.className,'play-bet-tag up');
  assert.equal(tag.children[0].textContent,'↑ Up · 25.00 @ 55%');
- assert.match(tag.attrs['aria-label'],/Stake: 25\.00 credits/);
+ assert.match(tag.attrs['aria-label'],/Stake: \$C 25\.00/);
  assert.equal(h.get('play-chart-frame').dataset.yourSide,'up');
 });
 
@@ -490,7 +490,7 @@ test('each open bet gets its own HUD tag with hover details instead of a Mixed s
  assert.deepEqual(tags.map(tag=>tag.children[0].textContent),['↑ Up · 25.00 @ 50%','↓ Down · 10.00 @ 40%']);
  assert.doesNotMatch(tags.map(tag=>tag.children[0].textContent).join(' '),/Mixed/);
  const rows=tags[0].children[1].children.map(row=>row.children.map(cell=>cell.textContent));
- assert.deepEqual(rows,[['Prediction','↑ Up'],['Stake','25.00 credits'],['Share price','50% · 0.50 credits'],['Shares','50.00'],['Pays if correct','50.00 credits · +25.00'],['Start price','$100.00'],['Placed','17:16:00 UTC']]);
+ assert.deepEqual(rows,[['Prediction','↑ Up'],['Stake','$C 25.00'],['Share price','50% · $C 0.50'],['Shares','50.00'],['Pays if correct','$C 50.00 · +25.00'],['Start price','$100.00'],['Placed','17:16:00 UTC']]);
  assert.equal(h.get('play-chart-frame').dataset.yourSide,'');
 });
 
@@ -505,7 +505,7 @@ test('settled predictions keep their own tags with a Won or Lost outline and lab
  assert.deepEqual(tags.map(tag=>tag.className),['play-bet-tag up won','play-bet-tag down lost']);
  assert.deepEqual(tags.map(tag=>tag.children[0].textContent),['↑ Up · 25.00 @ 50% · Won','↓ Down · 10.00 @ 40% · Lost']);
  const rows=tags[1].children[1].children.map(row=>row.children.map(cell=>cell.textContent));
- assert.deepEqual(rows.filter(([key])=>['Result','Close','Returned'].includes(key)),[['Result','Lost'],['Close','$101.00'],['Returned','0.00 credits']]);
+ assert.deepEqual(rows.filter(([key])=>['Result','Close','Returned'].includes(key)),[['Result','Lost'],['Close','$101.00'],['Returned','$C 0.00']]);
  assert.equal(h.get('play-chart-frame').dataset.yourSide,'');
 });
 
@@ -538,7 +538,7 @@ test('returning to a coin restores the pending Interval play',()=>{
  assert.equal(h.get('hour-overview').hidden,true,'pending BTC bet opens Interval');
  assert.equal(h.get('market-detail').dataset.duration,'5');
  assert.equal(h.get('play-timeframe').textContent,'17:25 – 17:30 UTC');
- assert.match(h.field(0,'predictions').children[0].textContent,/↑ Up · 25.00 credits/);
+ assert.match(h.field(0,'predictions').children[0].textContent,/↑ Up · \$C 25.00/);
 });
 
 test('play reuses history across price ticks and refreshes replaced candles',()=>{

@@ -82,7 +82,7 @@
       const amount=Number.isFinite(p.cost_cents)?creditFormatter.format(p.cost_cents/100):'—';
       const result=p.settled_at==null?'':p.outcome===p.side?' · Won':' · Lost';
       tag.className=`play-prediction-tag ${p.side==='up'?'up':'down'}`;
-      tag.textContent=`${direction} · ${amount} credits @ ${p.cents}%${result}`;
+      tag.textContent=`${direction} · $C ${amount} @ ${p.cents}%${result}`;
       tag.title='Saved bet amount and execution percentage';
       return tag;
     }));
@@ -98,14 +98,14 @@
   }
   /** Hover detail rows for one saved prediction. */
   function betDetails(p){
-    const /** Format a credit amount or a missing-data placeholder. */ credits=value=>Number.isFinite(value)?`${creditFormatter.format(value)} credits`:'—';
+    const /** Format a credit amount or a missing-data placeholder. */ credits=value=>Number.isFinite(value)?`$C ${creditFormatter.format(value)}`:'—';
     const stake=Number.isFinite(p.cost_cents)?p.cost_cents/100:NaN;
     const shares=Number.isFinite(p.cost_cents)&&p.cents>0?p.cost_cents/p.cents:NaN;
     const placed=Number.isFinite(p.created_at)?new Date(p.created_at*1000).toISOString().slice(11,19)+' UTC':'—';
     const rows=[
       ['Prediction',p.side==='up'?'↑ Up':'↓ Down'],
       ['Stake',credits(stake)],
-      ['Share price',Number.isFinite(p.cents)?`${p.cents}% · ${(p.cents/100).toFixed(2)} credits`:'—'],
+      ['Share price',Number.isFinite(p.cents)?`${p.cents}% · $C ${(p.cents/100).toFixed(2)}`:'—'],
       ['Shares',Number.isFinite(shares)?creditFormatter.format(shares):'—'],
       ['Pays if correct',Number.isFinite(shares)?`${credits(shares)} · +${creditFormatter.format(shares-stake)}`:'—'],
       ['Start price',price(p.strike)],

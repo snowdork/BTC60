@@ -123,7 +123,7 @@ test('portfolio hides account data until the visitor logs in', async ({ page, co
   await page.getByRole('link', { name: 'Portfolio', exact: true }).click();
   await expect(page.locator('#portfolio-content')).toBeVisible();
   await expect(page.locator('#portfolio-login')).toBeHidden();
-  await expect(page.locator('#portfolio-balance')).toHaveText('20,000.00 credits');
+  await expect(page.locator('#portfolio-balance')).toHaveText('$C 20,000.00');
   await expect(page.locator('#history-empty')).toContainText('No predictions yet.');
 });
 

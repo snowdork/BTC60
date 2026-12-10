@@ -5,7 +5,7 @@
   const account=window.Predict60Account;
   if(!account)return;
   const currency=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-  const /** Format stored hundredths as game credits. */ money=cents=>currency.format((cents||0)/100)+' credits';
+  const /** Format stored hundredths as game credits. */ money=cents=>'$C '+currency.format((cents||0)/100);
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let dialog,eyebrow,title,message,detail,layer,action;
   let queue=[],busy=false,primed=false;
@@ -64,7 +64,7 @@
     if(item.kind==='hourly'){
       eyebrow.textContent='HOURLY BONUS';
       title.textContent='Congrats!';
-      message.textContent='You just earned 10,000 credits for staying active this hour.';
+      message.textContent='You just earned $C 10,000 for staying active this hour.';
       detail.textContent='Keep playing — keep getting free credits every hour you are logged on.';
       action.textContent="Let's play";
       sprinkles('hourly');

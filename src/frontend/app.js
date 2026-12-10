@@ -11,7 +11,7 @@
   const marketElements=new Map();
   const /** Format an instrument price with the active or supplied instrument precision. */ price=value=>window.PredictCoins.formatPrice(value,window.PredictModel.coin.symbol);
   const currency=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-  const /** Format game credits without changing the USD market-price display. */ money=value=>currency.format(value)+' credits';
+  const /** Format game credits without changing the USD market-price display. */ money=value=>(value<0?'-':'')+'$C '+currency.format(Math.abs(value));
   const shareFormatter=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
   const /** Format fractional prediction shares for display. */ shares=value=>shareFormatter.format(value);
   const account=window.Predict60Account;
@@ -262,13 +262,13 @@
   /** Read the ticket stake and selected side to produce the current executable demo quote. */ function currentQuote() {return quoteFor(market,side,Number($('stake').value));}
   /** Render live pricing from the latest account, market, and interface state. */ function renderLivePricing(chance){
     const open=market.status==='open',q=open?quoteFor(market,side,Number($('stake').value),chance):null;
-    $('up-price').textContent=open&&chance?`${(chance.up/100).toFixed(2)} credits`:'—';
-    $('down-price').textContent=open&&chance?`${(chance.down/100).toFixed(2)} credits`:'—';
+    $('up-price').textContent=open&&chance?`$C ${(chance.up/100).toFixed(2)}`:'—';
+    $('down-price').textContent=open&&chance?`$C ${(chance.down/100).toFixed(2)}`:'—';
     setText($('shares-available'),money(budgetAvailable()));
     $('prediction-form')?.classList?.toggle('needs-amount',Boolean(open&&chance&&side!==null&&!q));
-    $('contract-price').textContent=q?`at ${(q.cents/100).toFixed(2)} credits each`:'';
+    $('contract-price').textContent=q?`at $C ${(q.cents/100).toFixed(2)} each`:'';
     $('contracts').textContent=q?shares(q.contracts):'—';$('cost').textContent=q?money(q.cost):'—';$('return').textContent=q?money(q.payout):'—';$('profit').textContent=q?'+'+money(q.profit):'—';
-    if(open)$('ticket-note').textContent=q?'Bets close 5s before interval end · No real money':(side===null?'Choose Up or Down to predict.':'Enter at least 1 credit within your available balance.');
+    if(open)$('ticket-note').textContent=q?'Bets close 5s before interval end · No real money':(side===null?'Choose Up or Down to predict.':'Enter at least $C 1 within your available balance.');
     return q;
   }
   /** Match the prediction panel's clock badge to the selected interval. */
@@ -360,9 +360,9 @@
     $('submit-prediction').classList.toggle('pick-direction',side===null);
     const settlement=open||queued?null:settlementBenchmarks(market);
     const settleStrike=settlement?settlement.strike:market.strike,settleClose=settlement?settlement.close:market.close;
-    $('ticket-note').textContent=!open?(queued?'Select an open market to make a prediction.':Number.isFinite(settleStrike)&&Number.isFinite(settleClose)?`Settlement: ${outcome(settleStrike,settleClose)==='up'?'Up':'Down'} at ${price(settleClose)}.`:'Waiting for market history.'):!q?(side===null?'Choose Up or Down to predict.':'Enter at least 1 credit within your available balance.'):'Bets close 5s before interval end · No real money';
+    $('ticket-note').textContent=!open?(queued?'Select an open market to make a prediction.':Number.isFinite(settleStrike)&&Number.isFinite(settleClose)?`Settlement: ${outcome(settleStrike,settleClose)==='up'?'Up':'Down'} at ${price(settleClose)}.`:'Waiting for market history.'):!q?(side===null?'Choose Up or Down to predict.':'Enter at least $C 1 within your available balance.'):'Bets close 5s before interval end · No real money';
     $('settlement-description').textContent=!Number.isFinite(settleStrike)&&!queued?'Waiting for a benchmark from minute history.':queued?'The starting benchmark is set when this interval opens.':`Up wins if the closing minute-candle close is at least ${price(settleStrike)}. An unchanged price resolves Up.${window.PredictModel.coin.feed==='twelvedata'?' Twelve Data oil minute close · USD/barrel.':window.PredictModel.coin.feed==='simulated'?' Simulated oil benchmark · USD/barrel.':''}`;
-    $('balance').textContent='C$ '+currency.format(balance());
+    $('balance').textContent='$C '+currency.format(balance());
     renderExecutionState();
   }
   let pendingSignature='';
@@ -569,7 +569,7 @@
       const start=new Date(previous.starts_at*1000),end=new Date(previous.ends_at*1000);
       $('last-hour-range').textContent=`${start.toISOString().slice(0,10)} · ${start.toISOString().slice(11,16)}–${end.toISOString().slice(11,16)} GMT`;
       const score=previous.score_cents/100;
-      $('last-hour-score').textContent=previous.state==='no_entries'?'—':`${score>0?'+':''}${score.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})} credits`;
+      $('last-hour-score').textContent=previous.state==='no_entries'?'—':`${score>0?'+':score<0?'-':''}$C ${Math.abs(score).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
       $('last-hour-score').style.color=previous.state==='no_entries'?'var(--muted)':score<0?'var(--red)':score>0?'var(--green)':'var(--text)';
       $('last-hour-state').textContent=previous.state==='no_entries'?'No contest entries':previous.state==='final'?`Final · ${previous.rank===1?'Winner':'Rank '+previous.rank}`:`Provisional · awaiting settlement${previous.pending?' · '+previous.pending+' pending':''}`;
     }else{

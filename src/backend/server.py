@@ -1286,7 +1286,7 @@ class Handler(SimpleHTTPRequestHandler):
                 prediction_id = secrets.token_hex(16)
                 conn.execute('INSERT INTO predictions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', (prediction_id, session['user_id'], request_id, coin, market_id, side, start, end, strike, cents, contracts, cost, now))
                 conn.execute('INSERT INTO prediction_sources VALUES(?,?,?)', (prediction_id, source['feed'], source['product']))
-                contests.enter(conn, prediction_id, session['user_id'], coin, start, end, cost)
+                contests.enter(conn, prediction_id, session['user_id'], coin, start, end, cost, placed_at=now)
                 created = True
         if created:
             LOG.info('Prediction created user=%s coin=%s market=%s side=%s cost_cents=%s',

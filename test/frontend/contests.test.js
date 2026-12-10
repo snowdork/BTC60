@@ -16,8 +16,8 @@ function setup(){
 test('last hour shows signed loss and final winner as text',async()=>{
  const s=setup();await s.flush();s.get('contest-prev').handlers.click();await s.flush();
  assert.equal(s.requests.at(-1),`/api/contests?before=${hour-3599}`);
- assert.match(s.get('contest-mine').textContent,/-50.00 credits won \/ lost/);
- assert.equal(s.get('contest-winner').textContent,'Winner: <Player> · -50.00 net credits');
+ assert.match(s.get('contest-mine').textContent,/-\$C 50.00 won \/ lost/);
+ assert.equal(s.get('contest-winner').textContent,'Winner: <Player> · -$C 50.00 net');
 });
 test('older history uses the server cursor and the hour selector selects a result',async()=>{
  const s=setup();await s.flush();s.get('contest-older').handlers.click();await s.flush();
@@ -28,10 +28,10 @@ test('older history uses the server cursor and the hour selector selects a resul
 });
 test('daily grant remains available while the previous winner awaits settlement',async()=>{
  const s=setup();s.data.contests[1].state='awaiting_settlement';await s.flush();
- assert.equal(s.get('contest-wallet').textContent,'20,000.00 credits');
- assert.match(s.get('contest-reset-note').textContent,/Today's daily grant is 10,000.00 credits/);
+ assert.equal(s.get('contest-wallet').textContent,'$C 20,000.00');
+ assert.match(s.get('contest-reset-note').textContent,/Today's daily grant is \$C 10,000.00/);
  assert.match(s.get('contest-reset-note').textContent,/Stay logged on and active/);
- assert.match(s.get('contest-reset-note').textContent,/earn another 10,000.00 credits this hour/);
+ assert.match(s.get('contest-reset-note').textContent,/earn another \$C 10,000.00 this hour/);
  assert.equal(s.get('contest-winner').textContent,'Winner declared after all hourly predictions settle.');
 });
 test('lookup with no recorded hour clears stale results',async()=>{

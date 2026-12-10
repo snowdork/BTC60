@@ -317,13 +317,13 @@ def _wallet_state(conn, user_id, day, hour):
     }
 
 
-def enter(conn, prediction_id, user_id, coin, starts_at, ends_at, cost_cents):
+def enter(conn, prediction_id, user_id, coin, starts_at, ends_at, cost_cents, placed_at=None):
     """Reserve credits under daily + active-hour 10k grant rules.
 
     Daily 10k: signup day, or activity in the prior 24 hours.
     Hourly 10k: logged-on presence at/after the hour, or placing a prediction this hour.
     Multi-hour Interval plays (4h/12h/24h) must stay inside one GMT day and attribute
-    spend/grants to the GMT hour when the play starts.
+    spend/grants to the GMT hour when the play is placed (bets open mid-interval).
     """
     if not isinstance(starts_at, int) or not isinstance(ends_at, int) or not starts_at < ends_at:
         raise ValueError('Invalid prediction window.')
@@ -332,14 +332,17 @@ def enter(conn, prediction_id, user_id, coin, starts_at, ends_at, cost_cents):
     day = day_start(starts_at)
     if day_start(ends_at - 1) != day:
         raise ValueError('Contest predictions must fit within one GMT day.')
-    hour = hour_start(starts_at)
+    placed_at = starts_at if placed_at is None else int(placed_at)
+    if not starts_at <= placed_at < ends_at:
+        raise ValueError('Invalid prediction window.')
+    hour = hour_start(placed_at)
     daily = ensure_period(conn, 'daily', day)
     hourly = ensure_period(conn, 'hourly', hour)
     if daily['finalized_at'] is not None or hourly['finalized_at'] is not None:
         raise ValueError('This contest is finalized.')
     # Keep playing: the first prediction this hour earns the hourly 10k before debit.
-    note_day_grant(conn, user_id, day, starts_at)
-    note_hour_grant(conn, user_id, hour, starts_at, source='play')
+    note_day_grant(conn, user_id, day, placed_at)
+    note_hour_grant(conn, user_id, hour, placed_at, source='play')
     state = _wallet_state(conn, user_id, day, hour)
     if cost_cents > state['remaining_cents']:
         raise ValueError('Contest balance exhausted. Wait for settled winnings, the next hourly bonus while you stay active, or earn tomorrow\'s daily grant by staying active today.')

@@ -140,7 +140,7 @@ def test_portfolio_hides_account_data_until_visitor_logs_in(page: Page, context:
     page.get_by_role('link', name='Portfolio', exact=True).click()
     expect(page.locator('#portfolio-content')).to_be_visible()
     expect(page.locator('#portfolio-login')).to_be_hidden()
-    expect(page.locator('#portfolio-balance')).to_have_text('20,000.00 credits')
+    expect(page.locator('#portfolio-balance')).to_have_text('$C 20,000.00')
     expect(page.locator('#history-empty')).to_contain_text('No predictions yet.')
 
 

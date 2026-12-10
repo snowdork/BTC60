@@ -235,6 +235,21 @@ class ContestTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Invalid prediction window'):
                 contests.enter(conn, 'inverted', 1, 'BTC', self.day + 3600, self.day, 100)
 
+    def test_mid_interval_long_play_joins_hour_of_placement(self):
+        """A 4h play placed after its start hour is finalized enters the current hourly contest."""
+        with server.connect() as conn:
+            contests.ensure_period(conn, 'hourly', self.day)
+            contests.finalize(conn, self.day + 3600)
+            placed = self.day + 5400
+            conn.execute('INSERT INTO predictions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                         ('late-4h', 1, 'late-4h', 'BTC', '240-0', 'down', self.day, self.day + 14400, 100, 98, 10, 1000, placed))
+            contests.enter(conn, 'late-4h', 1, 'BTC', self.day, self.day + 14400, 1000, placed_at=placed)
+            hour = conn.execute('SELECT h.starts_at FROM contest_entries e JOIN contests h ON h.id=e.hourly_id '
+                                "WHERE e.prediction_id='late-4h'").fetchone()[0]
+            self.assertEqual(hour, self.day + 3600)
+            with self.assertRaisesRegex(ValueError, 'Invalid prediction window'):
+                contests.enter(conn, 'after-end', 1, 'BTC', self.day, self.day + 3600, 100, placed_at=self.day + 3600)
+
     def test_hourly_reset_is_independent_of_delayed_results_for_all_players(self):
         with server.connect() as conn:
             self.entry(conn, 'pending', user=1)

@@ -4,8 +4,8 @@
 (() => {
   const /** Find a contest interface node. */ $=id=>document.getElementById(id);
   const /** Format GMT period boundaries. */ utc=seconds=>new Date(seconds*1000).toISOString().slice(0,16).replace('T',' ')+' GMT';
-  const /** Format integer hundredths of a credit. */ credits=cents=>(cents/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-  const /** Format an hourly gain or loss. */ signed=cents=>(cents>0?'+':'')+credits(cents);
+  const /** Format integer hundredths of a credit. */ credits=cents=>'$C '+(Math.abs(cents)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const /** Format an hourly gain or loss. */ signed=cents=>(cents>0?'+':cents<0?'-':'')+credits(cents);
   const /** Describe a gift-card pool or award in USD. */ prizeLabel=p=>`$${(p.amount/100).toFixed(2)} gift card`;
   let snapshot=null,busy=false,before=null,chooseHour=null,followCurrent=true,recent=[],selectedHour=null,playerQuery='';
   /** Fill a standings table body from top-10 leader rows. */ function fillLeaders(bodyId,emptyId,period,{searchable=false}={}){
@@ -116,35 +116,35 @@
     if(!snapshot)return;
     const wallet=snapshot.wallet;
     const spendable=wallet.remaining_cents+(wallet.hourBonusPending?wallet.hourBonusCredits*100:0);
-    $('contest-wallet').textContent=credits(spendable)+' credits';
+    $('contest-wallet').textContent=credits(spendable);
     $('contest-reset').textContent=utc(wallet.resets_at);
-    $('contest-tally').textContent=signed(wallet.net_cents)+' credits';
+    $('contest-tally').textContent=signed(wallet.net_cents);
     const dailyNote=wallet.dailyBonusEligible
-      ?` Today's daily grant is ${credits(wallet.dailyBonusCredits*100)} credits (signup day, or you were active in the prior 24 hours).`
+      ?` Today's daily grant is ${credits(wallet.dailyBonusCredits*100)} (signup day, or you were active in the prior 24 hours).`
       :` No daily grant today—stay active on a GMT day to unlock the next day's ${credits(wallet.dailyCredits*100)} daily bonus.`;
     const bonusNote=wallet.hourGranted
       ?` This hour's ${credits(wallet.hourlyCredits*100)} bonus is already in your balance. Keep playing and stay logged on for the next hour's free credits.`
-      :` Stay logged on and active, or place a prediction, to earn another ${credits(wallet.hourBonusCredits*100)} credits this hour.`;
+      :` Stay logged on and active, or place a prediction, to earn another ${credits(wallet.hourBonusCredits*100)} this hour.`;
     $('contest-reset-note').textContent=`${dailyNote}${bonusNote} Settled winnings can be reused today. Unused credits do not carry past 00:00 GMT. End-of-day processing resets balances and finalizes yesterday's daily board after settlements complete.`;
     const previous=snapshot.previousDaily,dayReset=snapshot.dayReset;
     $('previous-daily-title').textContent=previous?`Top 10 · ${utc(previous.starts_at).slice(0,10)}`:'Top 10 · Yesterday';
     $('previous-daily-state').textContent=previous?({final:'FINAL DAILY RESULTS',open:'STILL OPEN',upcoming:'UPCOMING',awaiting_settlement:'AWAITING SETTLEMENT'}[previous.state]):'PREVIOUS DAY';
     $('previous-daily-participants').textContent=previous?`${previous.participants} players`:'';
     $('previous-daily-winner-line').textContent=previous?.state==='final'
-      ?(previous.winners.length?`Daily winner${previous.winners.length>1?'s':''}: ${previous.winners.map(row=>row.name).join(', ')} · ${signed(previous.winners[0].score_cents)} net credits`:'No winner — no entries.')
+      ?(previous.winners.length?`Daily winner${previous.winners.length>1?'s':''}: ${previous.winners.map(row=>row.name).join(', ')} · ${signed(previous.winners[0].score_cents)} net`:'No winner — no entries.')
       :(previous?'Waiting for every prediction from that day to settle.':'No previous daily contest yet.');
     $('previous-daily-reset').textContent=dayReset
       ?`Day reset processed ${utc(dayReset.processed_at)} · accounts rolled to the new GMT day${dayReset.finalized?' · leaderboard final':''}.`
       :'End-of-day reset runs automatically after 00:00 GMT.';
-    $('previous-daily-mine').textContent=previous?.mine?`Your rank: ${previous.mine.rank} · ${signed(previous.mine.score_cents)} credits won / lost · ${previous.mine.pending} pending`:'You had no entries that day.';
+    $('previous-daily-mine').textContent=previous?.mine?`Your rank: ${previous.mine.rank} · ${signed(previous.mine.score_cents)} won / lost · ${previous.mine.pending} pending`:'You had no entries that day.';
     fillLeaders('previous-daily-leaders','previous-daily-empty',previous);
     const daily=snapshot.daily;
     $('daily-title').textContent=daily?`Top 10 · ${utc(daily.starts_at)} – ${utc(daily.ends_at)}`:'Top 10 · Daily';
     $('daily-state').textContent=daily?({final:'FINAL DAILY RESULTS',open:'LIVE · TODAY',upcoming:'UPCOMING',awaiting_settlement:'AWAITING SETTLEMENT'}[daily.state]):'TODAY';
     $('daily-participants').textContent=daily?`${daily.participants} players`:'';
     $('daily-prize-pool').textContent=daily?.prizes.length?`Reserved pools: ${daily.prizes.map(p=>prizeLabel(p)+' · '+p.description).join(' / ')}`:'Recognition only · No daily prize pool scheduled.';
-    $('daily-mine').textContent=daily?.mine?`Your rank: ${daily.mine.rank} · ${signed(daily.mine.score_cents)} credits won / lost · ${daily.mine.pending} pending`:'You have no entries today yet.';
-    $('daily-winner-line').textContent=daily?.state==='final'?(daily.winners.length?`Daily winner${daily.winners.length>1?'s':''}: ${daily.winners.map(row=>row.name).join(', ')} · ${signed(daily.winners[0].score_cents)} net credits`:'No winner — no entries.'):'Live top 10 for today. Final winners lock after 00:00 GMT once every prediction settles.';
+    $('daily-mine').textContent=daily?.mine?`Your rank: ${daily.mine.rank} · ${signed(daily.mine.score_cents)} won / lost · ${daily.mine.pending} pending`:'You have no entries today yet.';
+    $('daily-winner-line').textContent=daily?.state==='final'?(daily.winners.length?`Daily winner${daily.winners.length>1?'s':''}: ${daily.winners.map(row=>row.name).join(', ')} · ${signed(daily.winners[0].score_cents)} net`:'No winner — no entries.'):'Live top 10 for today. Final winners lock after 00:00 GMT once every prediction settles.';
     fillLeaders('daily-leaders','daily-empty',daily);
     const period=snapshot.contests.find(p=>String(p.id)===$('contest-period').value);
     const current=snapshot.wallet.starts_at;
@@ -157,8 +157,8 @@
     $('contest-state').textContent=period?({final:'FINAL RESULTS',open:'LIVE · PROVISIONAL',upcoming:'UPCOMING',awaiting_settlement:'AWAITING SETTLEMENT'}[period.state]):'NO ENTRIES';
     $('contest-participants').textContent=period?`${period.participants} players`:'';
     $('contest-prize-pool').textContent=period?.prizes.length?`Reserved pools: ${period.prizes.map(p=>prizeLabel(p)+' · '+p.description).join(' / ')}`:'Recognition only · No prize pool scheduled.';
-    $('contest-mine').textContent=period?.mine?`Your rank: ${period.mine.rank} · ${signed(period.mine.score_cents)} credits won / lost · ${period.mine.pending} pending`:'You have no entries in this hour.';
-    $('contest-winner').textContent=period?.state==='final'?(period.winners.length?`Winner${period.winners.length>1?'s':''}: ${period.winners.map(row=>row.name).join(', ')} · ${signed(period.winners[0].score_cents)} net credits`:'No winner — no entries.'):'Winner declared after all hourly predictions settle.';
+    $('contest-mine').textContent=period?.mine?`Your rank: ${period.mine.rank} · ${signed(period.mine.score_cents)} won / lost · ${period.mine.pending} pending`:'You have no entries in this hour.';
+    $('contest-winner').textContent=period?.state==='final'?(period.winners.length?`Winner${period.winners.length>1?'s':''}: ${period.winners.map(row=>row.name).join(', ')} · ${signed(period.winners[0].score_cents)} net`:'No winner — no entries.'):'Winner declared after all hourly predictions settle.';
     renderPodium(period);
     fillLeaders('contest-leaders','contest-empty',period,{searchable:true});
     const historyHours=recent.filter(p=>p.state!=='upcoming'&&p.starts_at>snapshot.wallet.starts_at-86400&&p.starts_at<=snapshot.wallet.starts_at);

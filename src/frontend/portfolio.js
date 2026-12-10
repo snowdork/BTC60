@@ -6,7 +6,7 @@
   let filter='all',category='all',coins=[],lastRender='',sortColumn='window',sortDirection='desc';
   const currency=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const shareFormatter=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
-  const /** Format stored hundredths as game credits. */ money=cents=>currency.format(cents/100)+' credits';
+  const /** Format stored hundredths as game credits. */ money=cents=>'$C '+currency.format(cents/100);
   const /** Format a change in hundredths of a credit with its sign. */ signed=cents=>(cents>=0?'+':'−')+money(Math.abs(cents));
   const /** Format epoch seconds as a UTC calendar date. */ date=seconds=>new Date(seconds*1000).toISOString().slice(0,10);
   const /** Format the current time value as UTC hour and minute. */ time=seconds=>new Date(seconds*1000).toISOString().slice(11,16);
@@ -32,7 +32,7 @@
       const /** Append a text-only history cell with an optional secondary label. */ add=(text,small)=>{const cell=document.createElement('td');cell.textContent=text;if(small){const label=document.createElement('small');label.textContent=small;cell.append(label);}row.append(cell);return cell;};
       const minutes=Number(String(p.market_id||'').split('-')[0]);
       const playBadge=window.PredictModel?.formatPlayBadge?.(minutes)||`${minutes} MIN`;
-      const coin=coins.find(c=>c.symbol===p.coin),cell=add(`${p.coin} · ${playBadge} · ${p.category||'crypto'}`, `${shareFormatter.format(p.contracts)} shares at ${(p.cents/100).toFixed(2)} credits`);
+      const coin=coins.find(c=>c.symbol===p.coin),cell=add(`${p.coin} · ${playBadge} · ${p.category||'crypto'}`, `${shareFormatter.format(p.contracts)} shares at $C ${(p.cents/100).toFixed(2)}`);
       if(coin?.icon){const image=document.createElement('img');image.src=coin.icon;image.alt='';image.width=24;image.height=24;image.style.marginRight='7px';image.style.verticalAlign='middle';image.onerror=/** Handle the error event for the current transport or resource. */ ()=>image.remove();cell.prepend(image);}
       add(p.side==='up'?'↗ Up':'↘ Down').style.color=p.side==='up'?'var(--green)':'#ff6a84';
       add(`${time(p.starts_at)}–${time(p.ends_at)}`,date(p.starts_at));
