@@ -354,6 +354,9 @@ test('settled prediction prices override chart candles so Won/Lost cannot disagr
  assert.equal(h.field(0,'price').textContent,'$101.00');
  assert.match(h.get('detail-cards').innerHTML,/play-settlement-arrow up/);
  assert.match(h.field(0,'predictions').children[0].textContent,/↓ Down · \$C 143,391\.22 @ 53% · Lost/);
+ assert.equal(h.get('play-close-label').dataset.direction,'up');
+ assert.equal(h.get('play-close-label').dataset.placement,'above');
+ assert.equal(h.get('play-start-label').dataset.placement,'below');
 });
 
 test('settled Down win stays consistent when chart candles alone would imply Up',()=>{
@@ -372,6 +375,9 @@ test('settled Down win stays consistent when chart candles alone would imply Up'
  assert.equal(h.get('play-close-label').hidden,false);
  assert.match(h.get('play-start-label').textContent,/Start \$100\.00/);
  assert.match(h.get('play-close-label').textContent,/Close \$99\.00/);
+ assert.equal(h.get('play-close-label').dataset.direction,'down');
+ assert.equal(h.get('play-close-label').dataset.placement,'below');
+ assert.equal(h.get('play-start-label').dataset.placement,'above');
 });
 
 test('hovering the play chart shows the price at that time',()=>{

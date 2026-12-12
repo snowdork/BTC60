@@ -412,18 +412,29 @@
     if(closeGuide)attribute($('play-close-guide'),'d',closeGuide.path);
     set($('play-start-label'),'hidden',!startGuide);
     set($('play-close-label'),'hidden',!closeGuide);
+    const settledDirection=completed?model.outcome(selected.strike,selected.close):'';
+    /** Keep guide labels off the price path: Close below on down, above on up. */
+    const guidePlacement=(kind,direction,y)=>{
+      if(direction!=='up'&&direction!=='down')return '';
+      const preferBelow=kind==='close'?direction==='down':direction==='up';
+      const pct=y/130*100;
+      if(preferBelow)return pct>88?'above':'below';
+      return pct<12?'below':'above';
+    };
     if(startGuide){
       set($('play-start-label'),'textContent',`Start ${price(startGuide.price)}`);
       set($('play-start-label').style,'top',`${startGuide.y/130*100}%`);
-    }
+      set($('play-start-label').dataset,'placement',guidePlacement('start',settledDirection,startGuide.y));
+    }else set($('play-start-label').dataset,'placement','');
     if(closeGuide){
-      const direction=completed?model.outcome(selected.strike,selected.close):'';
       set($('play-close-label'),'textContent',`Close ${price(closeGuide.price)}`);
       set($('play-close-label').style,'top',`${closeGuide.y/130*100}%`);
-      set($('play-close-label').dataset,'direction',direction);
-      attribute($('play-close-guide'),'data-direction',direction);
+      set($('play-close-label').dataset,'direction',settledDirection);
+      set($('play-close-label').dataset,'placement',guidePlacement('close',settledDirection,closeGuide.y));
+      attribute($('play-close-guide'),'data-direction',settledDirection);
     }else{
       set($('play-close-label').dataset,'direction','');
+      set($('play-close-label').dataset,'placement','');
       attribute($('play-close-guide'),'data-direction','');
     }
     const cursor=Math.max(0,Math.min(1000,(now-intervals[0].startsAt)/(minutes*60000)*1000));
