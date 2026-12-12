@@ -6,10 +6,12 @@ const fs=require('node:fs');
 test('settled history rows show a Won or Lost prediction tag',()=>{
  const nodes=new Map();
  const node=(tag='div')=>{
-  const el={tagName:tag,hidden:false,textContent:'',className:'',style:{},children:[],dataset:{},disabled:false,
+  const el={tagName:tag,hidden:false,className:'',style:{},children:[],dataset:{},disabled:false,
    append(...kids){this.children.push(...kids);},
    prepend(...kids){this.children.unshift(...kids);},
    replaceChildren(...kids){this.children=kids;},
+   get textContent(){return this.children.map(child=>typeof child==='string'?child:child.textContent||'').join('');},
+   set textContent(value){this.children=[value];},
    addEventListener(){},setAttribute(){},querySelector:()=>node('span'),closest:()=>node('th')};
   el.firstChild=el;
   return el;
@@ -33,8 +35,10 @@ test('settled history rows show a Won or Lost prediction tag',()=>{
  const tags=nodes.get('history-rows').children.map(row=>row.children.find(cell=>cell.children?.[0]?.className?.startsWith('play-prediction-tag')||cell.children?.[0]?.className==='badge amber').children[0]);
  assert.equal(tags[0].className,'play-prediction-tag up won');
  assert.equal(tags[0].textContent,'↑ Up · 25.00 @ 50% · Won');
+ assert.equal(tags[0].children[1].className,'prediction-result won');
  assert.equal(tags[1].className,'play-prediction-tag down lost');
  assert.equal(tags[1].textContent,'↓ Down · 10.00 @ 40% · Lost');
+ assert.equal(tags[1].children[1].className,'prediction-result lost');
  assert.equal(tags[2].className,'badge amber');
  assert.equal(tags[2].textContent,'Pending');
 });

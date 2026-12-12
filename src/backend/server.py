@@ -583,52 +583,127 @@ def _settlement_source_label(feed):
 
 
 def _resolve_settlement_prices(pending):
-    """Fetch authoritative closes for unique (coin, boundary, feed, product) keys.
+    """Fetch authoritative open/close for unique interval keys.
 
-    Failures stay deferred; prices are never invented. Runs without the settle lock
-    so concurrent account polls are not blocked on provider HTTP/sleep.
+    Outcome uses the interval open and close, never a per-order cached strike, so
+    every prediction on the same window shares one Up/Down result. Failures stay
+    deferred; prices are never invented. Runs without the settle lock so concurrent
+    account polls are not blocked on provider HTTP/sleep.
     """
-    prices, sources, failed, ready = {}, {}, set(), []
+    opens, closes, sources, failed, ready = {}, {}, {}, set(), []
     for p in pending:
         if p['coin'] not in sources:
             sources[p['coin']] = instrument_source(p['coin'], legacy=True)
         source = dict(sources[p['coin']])
         if p['frozen_provider'] is not None:
             source.update(feed=p['frozen_provider'], product=p['frozen_product'])
-        key = (p['coin'], p['ends_at'], source['feed'], source['product'])
-        if key in failed:
+        open_key = (p['coin'], p['starts_at'], source['feed'], source['product'])
+        close_key = (p['coin'], p['ends_at'], source['feed'], source['product'])
+        if open_key in failed or close_key in failed:
             continue
         try:
-            if key not in prices:
-                prices[key] = settlement_close(p['coin'], p['ends_at'], source=source)
-            close = prices[key]
+            if open_key not in opens:
+                opens[open_key] = settlement_close(p['coin'], p['starts_at'], source=source)
+            if close_key not in closes:
+                closes[close_key] = settlement_close(p['coin'], p['ends_at'], source=source)
+            strike = opens[open_key]
+            close = closes[close_key]
         except Exception:
-            failed.add(key)
+            failed.add(open_key)
+            failed.add(close_key)
             LOG.debug('Settlement deferred prediction=%s', p['id'], exc_info=True)
             continue
-        outcome = 'up' if close >= p['strike'] else 'down'
+        outcome = 'up' if close >= strike else 'down'
         payout = (p['cost_cents'] * 100 + p['cents'] - 1) // p['cents'] if outcome == p['side'] else 0
-        ready.append((p, source, close, outcome, payout))
+        ready.append((p, source, strike, close, outcome, payout))
     return ready
 
 
 def _apply_settlements(ready):
-    """Write all resolved settlements in one transaction."""
+    """Write all resolved settlements in one transaction and align stored opens."""
     if not ready:
         return
     now = int(time.time())
     with connect() as conn:
         conn.execute('BEGIN IMMEDIATE')
-        for p, source, close, outcome, payout in ready:
+        for p, source, strike, close, outcome, payout in ready:
             settlement_source = _settlement_source_label(source['feed'])
             inserted = conn.execute(
                 'INSERT OR IGNORE INTO settlements(prediction_id,close_price,outcome,payout_cents,settled_at,source) VALUES(?,?,?,?,?,?)',
                 (p['id'], close, outcome, payout, now, settlement_source)).rowcount
             if inserted:
+                # Keep the saved open on the shared interval benchmark used for outcome.
+                if p['strike'] != strike:
+                    conn.execute('UPDATE predictions SET strike=? WHERE id=?', (strike, p['id']))
                 if not conn.execute('SELECT 1 FROM contest_entries WHERE prediction_id=?', (p['id'],)).fetchone():
                     conn.execute('UPDATE users SET balance_cents=balance_cents+? WHERE id=?', (payout, p['user_id']))
                 LOG.info('Settlement prediction=%s user=%s coin=%s outcome=%s payout_cents=%s',
                          p['id'], p['user_id'], p['coin'], outcome, payout)
+
+
+def _inconsistent_settlement_groups(conn, user_id=None):
+    """Find settled intervals where stored opens or outcomes disagree across bets."""
+    query = (
+        'SELECT p.coin,p.starts_at,p.ends_at,'
+        'COALESCE(ps.provider,\'\') AS feed,COALESCE(ps.product,\'\') AS product,'
+        'COUNT(DISTINCT p.strike) AS strikes,COUNT(DISTINCT s.outcome) AS outcomes '
+        'FROM predictions p JOIN settlements s ON s.prediction_id=p.id '
+        'LEFT JOIN prediction_sources ps ON ps.prediction_id=p.id '
+        'WHERE 1=1')
+    parameters = []
+    if user_id is not None:
+        query += ' AND p.user_id=?'
+        parameters.append(user_id)
+    query += (' GROUP BY p.coin,p.starts_at,p.ends_at,feed,product '
+              'HAVING strikes>1 OR outcomes>1')
+    return conn.execute(query, parameters).fetchall()
+
+
+def _repair_inconsistent_settlements(user_id=None):
+    """Rebuild shared open/close outcomes when same-interval bets disagree.
+
+    Contest scores read settlements live until finalize, so correcting payout and
+    strike here repairs open hours without inventing prices.
+    """
+    with connect() as conn:
+        groups = _inconsistent_settlement_groups(conn, user_id)
+    if not groups:
+        return
+    for group in groups:
+        source = instrument_source(group['coin'], legacy=True)
+        if group['feed']:
+            source = dict(source, feed=group['feed'], product=group['product'])
+        try:
+            strike = settlement_close(group['coin'], group['starts_at'], source=source)
+            close = settlement_close(group['coin'], group['ends_at'], source=source)
+        except Exception:
+            LOG.debug('Settlement repair deferred coin=%s start=%s', group['coin'], group['starts_at'], exc_info=True)
+            continue
+        outcome = 'up' if close >= strike else 'down'
+        with connect() as conn:
+            rows = conn.execute(
+                'SELECT p.id,p.user_id,p.side,p.cost_cents,p.cents,p.strike,s.outcome,s.payout_cents,s.close_price '
+                'FROM predictions p JOIN settlements s ON s.prediction_id=p.id '
+                'LEFT JOIN prediction_sources ps ON ps.prediction_id=p.id '
+                'WHERE p.coin=? AND p.starts_at=? AND p.ends_at=? '
+                'AND COALESCE(ps.provider,\'\')=? AND COALESCE(ps.product,\'\')=?',
+                (group['coin'], group['starts_at'], group['ends_at'], group['feed'], group['product'])).fetchall()
+            changes = []
+            for row in rows:
+                payout = (row['cost_cents'] * 100 + row['cents'] - 1) // row['cents'] if outcome == row['side'] else 0
+                if row['strike'] == strike and row['outcome'] == outcome and row['payout_cents'] == payout and row['close_price'] == close:
+                    continue
+                changes.append((row, payout))
+            if not changes:
+                continue
+            conn.execute('BEGIN IMMEDIATE')
+            for row, payout in changes:
+                conn.execute('UPDATE predictions SET strike=? WHERE id=?', (strike, row['id']))
+                conn.execute(
+                    'UPDATE settlements SET close_price=?,outcome=?,payout_cents=? WHERE prediction_id=?',
+                    (close, outcome, payout, row['id']))
+                LOG.info('Settlement repaired prediction=%s user=%s outcome=%s→%s payout_cents=%s→%s',
+                         row['id'], row['user_id'], row['outcome'], outcome, row['payout_cents'], payout)
 
 
 def _settle_due(user_id=None):
@@ -636,6 +711,7 @@ def _settle_due(user_id=None):
     pending = _pending_settlements(user_id)
     ready = _resolve_settlement_prices(pending)
     _apply_settlements(ready)
+    _repair_inconsistent_settlements(user_id)
 
 
 def settle_due(user_id=None):
@@ -651,6 +727,7 @@ def settle_due(user_id=None):
         return
     try:
         _apply_settlements(ready)
+        _repair_inconsistent_settlements(user_id)
         with connect() as conn:
             now = int(time.time())
             # Idle polls stay read-only while entries are pending; finalize + EOD only when ready.
@@ -1265,7 +1342,9 @@ class Handler(SimpleHTTPRequestHandler):
         if not start <= now < end - cutoff or data.get('startsAt') != start * 1000:
             raise ValueError('This market is closed or changed. Review again.')
         source=instrument_source(coin)
-        strike = candle_close(coin, start, source=source)
+        # Opening strike must ignore the volatility history cache so every bet on
+        # this interval freezes the same authoritative minute close.
+        strike = settlement_close(coin, start, source=source)
         spot = fresh_spot(coin, source=source)
         # Execute at the authoritative live quote, even if the browser's
         # benchmark/history or displayed quote changed during confirmation.

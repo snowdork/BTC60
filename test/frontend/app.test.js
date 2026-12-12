@@ -418,8 +418,9 @@ test('segment refresh preserves stable DOM values and clears stale live movement
 
 test('mixed completed results style win and loss separately and clear on pending state',()=>{
   const element=()=>({children:[],classList:{toggle(){}},removeAttribute(){},setAttribute(){},
+    append(...kids){this.children.push(...kids);},
     replaceChildren(...children){this.children=children;},set textContent(value){this.children=[value];},
-    get textContent(){return this.children.map(child=>typeof child==='string'?child:child.textContent).join('');}});
+    get textContent(){return this.children.map(child=>typeof child==='string'?child:child.textContent||'').join('');}});
   const stamp=element(),container=element();
   const saved=[{settled_at:1,outcome:'up',side:'up',cost_cents:10000,payout_cents:15152,cents:50},
     {settled_at:1,outcome:'up',side:'down',cost_cents:25000,payout_cents:0,cents:50}];
@@ -436,7 +437,10 @@ test('mixed completed results style win and loss separately and clear on pending
 
 test('Hour saved predictions use compact direction tags with full details for every duration',()=>{
   const element=()=>({children:[],attrs:{},setAttribute(name,value){this.attrs[name]=value;},
-    replaceChildren(...children){this.children=children;}});
+    append(...kids){this.children.push(...kids);},
+    replaceChildren(...children){this.children=children;},
+    get textContent(){return this.children.map(child=>typeof child==='string'?child:child.textContent||'').join('');},
+    set textContent(value){this.children=[value];}});
   const markets=[60,15,30,5].map(minutes=>({id:`${minutes}-0`,minutes,start:'17:00',end:'17:05',startsAt:Date.UTC(2026,10,14,17)}));
   const containers=new Map(markets.map(m=>[m.id,element()]));
   const saved=[{coin:'BTC',side:'up',cost_cents:10000,cents:74,settled_at:null},
@@ -452,6 +456,7 @@ test('Hour saved predictions use compact direction tags with full details for ev
     const [up,down]=container.children;
     assert.match(up.className,/\bup\b/);assert.match(down.className,/\bdown\b/);
     assert.doesNotMatch(up.className,/\b(won|lost)\b/);assert.match(down.className,/\blost\b/);
+    assert.equal(down.children[1]?.className,'prediction-result lost');
     assert.match(up.title,/100\.00 credits at 74% · Pending/);
     assert.match(up.title,/BTC · 2026-11-14 · 17:00 – 17:05 UTC/);
     assert.match(down.title,/Lost[\s\S]*Return: 0\.00 credits/);

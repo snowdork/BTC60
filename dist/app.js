@@ -204,7 +204,13 @@
         const status=p.settled_at==null?'pending':p.outcome===p.side?'won':'lost';
         const badge=document.createElement('span');
         badge.className=`segment-prediction play-prediction-tag ${p.side}${status==='won'?' won':status==='lost'?' lost':''}`;
-        badge.textContent=`${p.side==='up'?'↑':'↓'} ${shares(p.cost_cents/100)} @ ${p.cents}%${status==='won'?' Won':status==='lost'?' Lost':''}`;
+        badge.replaceChildren(`${p.side==='up'?'↑':'↓'} ${shares(p.cost_cents/100)} @ ${p.cents}%`);
+        if(status==='won'||status==='lost'){
+          const result=document.createElement('span');
+          result.className=`prediction-result ${status}`;
+          result.textContent=status==='won'?' Won':' Lost';
+          badge.append(result);
+        }
         const date=Number.isFinite(m.startsAt)?new Date(m.startsAt).toISOString().slice(0,10):'';
         const interval=[p.coin,date,m.start&&m.end?`${m.start} – ${m.end} UTC`:''].filter(Boolean).join(' · ');
         const label=[`Your ${p.side==='up'?'Up':'Down'} prediction · ${money(p.cost_cents/100)} at ${p.cents}% · ${status==='pending'?'Pending':status==='won'?'Won':'Lost'}`,
@@ -326,10 +332,15 @@
     container.replaceChildren(...saved.map(p=>{
       const tag=document.createElement('span'),up=p.side==='up';
       const settled=p.settled_at!=null,won=settled&&p.outcome===p.side;
-      const result=settled?won?' · Won':' · Lost':'';
       tag.className=`play-prediction-tag ${up?'up':'down'}${settled?won?' won':' lost':''}`;
       tag.setAttribute('role','listitem');
-      tag.textContent=`${up?'↑ UP':'↓ DOWN'} · ${Number.isFinite(p.cost_cents)?money(p.cost_cents/100):'—'} @ ${p.cents}%${result}`;
+      tag.replaceChildren(`${up?'↑ UP':'↓ DOWN'} · ${Number.isFinite(p.cost_cents)?money(p.cost_cents/100):'—'} @ ${p.cents}%`);
+      if(settled){
+        const result=document.createElement('span');
+        result.className=`prediction-result ${won?'won':'lost'}`;
+        result.textContent=won?' · Won':' · Lost';
+        tag.append(result);
+      }
       tag.title='Credits paid and share price for this prediction';
       return tag;
     }));

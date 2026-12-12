@@ -607,6 +607,87 @@ class AccountsTest(unittest.TestCase):
             self.assertEqual(status, 400)
             self.assertEqual(self.request('GET', '/api/account', cookie=cookie)[1]['user']['balance_cents'], balance)
 
+    def test_same_interval_bets_ignore_poisoned_strikes_and_share_one_outcome(self):
+        """Every Down bet on a Down window must win, even if cached opens diverged."""
+        _, _, cookie = self.request('POST', '/api/signup', {
+            'confirmPassword': 'pass-123', 'signupCode': '777', 'name': 'Shared open',
+            'email': 'shared-open@example.com', 'password': 'pass-123'})
+        csrf = self.request('GET', '/api/account', cookie=cookie)[1]['csrf']
+        start = int(server.time.time()) // 3600 * 3600 + 25 * 60
+        end = start + 300
+        def benchmark(coin, boundary, source=None, fresh=False):
+            if boundary == start:
+                return 100
+            if boundary == end:
+                return 99
+            raise AssertionError(f'unexpected boundary {boundary}')
+        with patch('server.time.time', return_value=start + 30), patch('server.candle_close', side_effect=benchmark), \
+                patch('server.fresh_spot', return_value=98), patch('server.market_up', return_value=40):
+            for index in range(3):
+                order = {'coin': 'BTC', 'marketId': '5-5', 'side': 'down', 'budget': 100 if index else 1,
+                         'requestId': f'shared-open-{index:04}', 'startsAt': start * 1000}
+                status, account, _ = self.request('POST', '/api/predictions', order, cookie, csrf)
+                self.assertEqual(status, 201, account)
+        with server.connect() as conn:
+            ids = [row['id'] for row in conn.execute(
+                'SELECT id FROM predictions WHERE request_id LIKE ? ORDER BY created_at',
+                ('shared-open-%',))]
+            self.assertEqual(len(ids), 3)
+            # Simulate the cache-poisoned opens that previously flipped only some Down bets.
+            conn.execute('UPDATE predictions SET strike=? WHERE id=?', (90, ids[1]))
+            conn.execute('UPDATE predictions SET strike=? WHERE id=?', (90, ids[2]))
+        with patch('server.time.time', return_value=end + 6), patch('server.candle_close', side_effect=benchmark):
+            server.settle_due()
+        settled = self.request('GET', '/api/account', cookie=cookie)[1]['predictions']
+        downs = [p for p in settled if p['request_id'].startswith('shared-open-')]
+        self.assertEqual(len(downs), 3)
+        self.assertTrue(all(p['outcome'] == 'down' for p in downs))
+        self.assertTrue(all(p['side'] == 'down' and p['payout_cents'] > 0 for p in downs))
+        self.assertTrue(all(p['strike'] == 100 for p in downs))
+        self.assertTrue(all(p['close_price'] == 99 for p in downs))
+
+    def test_settle_repairs_same_interval_outcomes_that_already_disagreed(self):
+        _, _, cookie = self.request('POST', '/api/signup', {
+            'confirmPassword': 'pass-123', 'signupCode': '777', 'name': 'Repair open',
+            'email': 'repair-open@example.com', 'password': 'pass-123'})
+        account = self.request('GET', '/api/account', cookie=cookie)[1]
+        user_id, csrf = account['user']['id'], account['csrf']
+        start = int(server.time.time()) // 3600 * 3600 + 10 * 60
+        end = start + 300
+        def benchmark(coin, boundary, source=None, fresh=False):
+            if boundary == start:
+                return 47835.5
+            if boundary == end:
+                return 47833.56
+            raise AssertionError(boundary)
+        with patch('server.time.time', return_value=start + 20), patch('server.candle_close', side_effect=benchmark), \
+                patch('server.fresh_spot', return_value=47830), patch('server.market_up', return_value=45):
+            for index, budget in enumerate((100, 250, 400)):
+                order = {'coin': 'BTC', 'marketId': '5-2', 'side': 'down', 'budget': budget,
+                         'requestId': f'repair-open-{index:04}', 'startsAt': start * 1000}
+                status, body, _ = self.request('POST', '/api/predictions', order, cookie, csrf)
+                self.assertEqual(status, 201, body)
+        with server.connect() as conn:
+            rows = list(conn.execute(
+                'SELECT id,cents,cost_cents FROM predictions WHERE user_id=? ORDER BY created_at', (user_id,)))
+            now = end + 10
+            # Persist the buggy state: one Down won against the real open, two lost against a low open.
+            conn.execute('UPDATE predictions SET strike=? WHERE id=?', (47835.5, rows[0]['id']))
+            conn.execute('UPDATE predictions SET strike=? WHERE id IN (?,?)', (47820.0, rows[1]['id'], rows[2]['id']))
+            conn.execute(
+                'INSERT INTO settlements VALUES(?,?,?,?,?,?)',
+                (rows[0]['id'], 47833.56, 'down', (rows[0]['cost_cents'] * 100 + rows[0]['cents'] - 1) // rows[0]['cents'], now, 'Coinbase minute-close proxy'))
+            for row in rows[1:]:
+                conn.execute(
+                    'INSERT INTO settlements VALUES(?,?,?,?,?,?)',
+                    (row['id'], 47833.56, 'up', 0, now, 'Coinbase minute-close proxy'))
+        with patch('server.time.time', return_value=end + 20), patch('server.candle_close', side_effect=benchmark):
+            server.settle_due(user_id)
+        repaired = self.request('GET', '/api/account', cookie=cookie)[1]['predictions']
+        downs = [p for p in repaired if p['request_id'].startswith('repair-open-')]
+        self.assertEqual(len(downs), 3)
+        self.assertTrue(all(p['outcome'] == 'down' and p['strike'] == 47835.5 and p['payout_cents'] > 0 for p in downs))
+
     def test_oil_is_coming_soon_while_feed_diagnostics_remain_available(self):
         categories = self.request('GET', '/api/categories')[1]['categories']
         self.assertEqual({c['id'] for c in categories}, {'crypto', 'oil', 'weather'})

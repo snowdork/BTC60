@@ -40,7 +40,11 @@
       if(state==='won'||state==='lost'){
         const up=p.side==='up',amount=currency.format((p.cost_cents||0)/100);
         tag.className=`play-prediction-tag ${up?'up':'down'} ${state}`;
-        tag.textContent=`${up?'↑ Up':'↓ Down'} · ${amount} @ ${Number.isFinite(p.cents)?p.cents:'—'}% · ${state==='won'?'Won':'Lost'}`;
+        tag.replaceChildren(`${up?'↑ Up':'↓ Down'} · ${amount} @ ${Number.isFinite(p.cents)?p.cents:'—'}%`);
+        const result=document.createElement('span');
+        result.className=`prediction-result ${state}`;
+        result.textContent=state==='won'?' · Won':' · Lost';
+        tag.append(result);
       }else{
         tag.className='badge amber';
         tag.textContent=state==='settling'?'Awaiting settlement':'Pending';

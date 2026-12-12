@@ -14,11 +14,14 @@ function detailHarness({predictions=[],user={id:1},scriptSource=null}={}){
  const tracked=values=>new Proxy(values,{set(target,key,value){writes++;target[key]=value;return true;}});
  const node=()=>{
  const element={dataset:tracked({}),style:tracked({setProperty(key,value){this[key]=value;}}),listeners:{},attrs:{},children:[],get ownerDocument(){return document;},
-  replaceChildren(...children){this.children=children;},
+  /** Keep textContent aligned with nested label/result spans used by settled tags. */
+  syncText(){values.textContent=this.children.map(child=>typeof child==='string'?child:child.textContent||'').join('');},
+  replaceChildren(...children){this.children=children;this.syncText();},
+  append(...kids){this.children.push(...kids);this.syncText();},
   addEventListener(name,fn){this.listeners[name]=fn;},getAttribute(k){return this.attrs[k]??null;},setAttribute(k,v){writes++;this.attrs[k]=String(v);if(k==='src')this.src=v;},
   getBoundingClientRect(){return {left:0,top:0,width:1000,height:130,right:1000,bottom:130};}};
  const values={hidden:false,textContent:'',disabled:false,className:'',alt:'',src:'',innerHTML:''};
- for(const key of Object.keys(values))Object.defineProperty(element,key,{get:()=>values[key],set(value){writes++;values[key]=value;}});
+ for(const key of Object.keys(values))Object.defineProperty(element,key,{get:()=>values[key],set(value){writes++;values[key]=value;if(key==='textContent')this.children=[value];}});
  return element;
  };
  const cards=Array.from({length:1},()=>{
@@ -505,6 +508,8 @@ test('settled predictions keep their own tags with a Won or Lost outline and lab
  assert.equal(h.get('play-your-bet').hidden,false);
  assert.deepEqual(tags.map(tag=>tag.className),['play-bet-tag up won','play-bet-tag down lost','play-bet-tag down won']);
  assert.deepEqual(tags.map(tag=>tag.children[0].textContent),['↑ Up · 25.00 @ 50% · Won','↓ Down · 10.00 @ 40% · Lost','↓ Down · 15.00 @ 45% · Won']);
+ assert.deepEqual(tags.map(tag=>tag.children[0].children.find(child=>child.className?.startsWith('prediction-result'))?.className),[
+  'prediction-result won','prediction-result lost','prediction-result won']);
  const rows=tags[1].children[1].children.map(row=>row.children.map(cell=>cell.textContent));
  assert.deepEqual(rows.filter(([key])=>['Result','Close','Returned'].includes(key)),[['Result','Lost'],['Close','$101.00'],['Returned','$C 0.00']]);
  assert.equal(h.get('play-chart-frame').dataset.yourSide,'');

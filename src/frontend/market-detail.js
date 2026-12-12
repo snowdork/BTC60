@@ -81,9 +81,14 @@
       const up=p.side==='up',settled=p.settled_at!=null,won=settled&&p.outcome===p.side;
       const direction=up?'↑ Up':'↓ Down';
       const amount=Number.isFinite(p.cost_cents)?creditFormatter.format(p.cost_cents/100):'—';
-      const result=settled?won?' · Won':' · Lost':'';
       tag.className=`play-prediction-tag ${up?'up':'down'}${settled?won?' won':' lost':''}`;
-      tag.textContent=`${direction} · $C ${amount} @ ${p.cents}%${result}`;
+      tag.replaceChildren(`${direction} · $C ${amount} @ ${p.cents}%`);
+      if(settled){
+        const result=document.createElement('span');
+        result.className=`prediction-result ${won?'won':'lost'}`;
+        result.textContent=won?' · Won':' · Lost';
+        tag.append(result);
+      }
       tag.title='Saved bet amount and execution percentage';
       return tag;
     }));
@@ -136,7 +141,13 @@
         tag.setAttribute('tabindex','0');
         tag.setAttribute('aria-label',details.map(([key,value])=>`${key}: ${value}`).join(', '));
         label.className='play-bet-label';
-        label.textContent=`${up?'↑ Up':'↓ Down'} · ${amount} @ ${Number.isFinite(p.cents)?p.cents:'—'}%${settled?won?' · Won':' · Lost':''}`;
+        label.replaceChildren(`${up?'↑ Up':'↓ Down'} · ${amount} @ ${Number.isFinite(p.cents)?p.cents:'—'}%`);
+        if(settled){
+          const result=document.createElement('span');
+          result.className=`prediction-result ${won?'won':'lost'}`;
+          result.textContent=won?' · Won':' · Lost';
+          label.append(result);
+        }
         tip.className='play-bet-tip';
         tip.setAttribute('aria-hidden','true');
         tip.replaceChildren(...details.map(([key,value])=>{
