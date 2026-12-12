@@ -178,7 +178,7 @@ test('detail-predict still opens the pane when ticket paint throws',()=>{
 });
 
 test('execution state disables live stake chips without a stale stakeButtons binding',()=>{
-  const start=source.indexOf('function renderExecutionState(');
+  const start=source.indexOf('  /** Wall time for live ticket odds');
   const end=source.indexOf('  /** Check whether an interval has reached',start);
   const stake=[];
   const stakePresets={querySelectorAll:()=>stake};
@@ -480,13 +480,41 @@ test('prediction interval clock follows every supported play duration',()=>{
  const start=source.indexOf('  function renderIntervalClock()');
  const end=source.indexOf('  /** Render interval details',start);
  const shared=require('../../src/frontend/market-model.js');
- const clock={dataset:{},querySelector:()=>({textContent:''}),setAttribute(key,value){this[key]=value;}},number={};
- const context={market:{minutes:15},window:{PredictModel:shared},$:id=>id==='ticket-interval-clock'?clock:number};
- vm.runInNewContext(source.slice(start,end)+';this.renderIntervalClock=renderIntervalClock;',context);
+ const liveStart=source.indexOf('  /** Wall time for live ticket odds');
+ const liveEnd=source.indexOf('  /** Render execution state',liveStart);
+ const clock={dataset:{},style:{setProperty(key,value){this[key]=value;}},querySelector:()=>({textContent:''}),setAttribute(key,value){this[key]=value;}},number={};
+ const now=Date.UTC(2026,11,12,20,42,0);
+ shared.feedMode='demo';shared.now=now;
+ const context={market:{minutes:15,startsAt:now-120000,endsAt:now+180000},window:{PredictModel:shared},$:id=>id==='ticket-interval-clock'?clock:number};
+ vm.runInNewContext(source.slice(liveStart,liveEnd)+source.slice(start,end)+';this.renderIntervalClock=renderIntervalClock;',context);
  for(const minutes of [5,15,30,60,240,720,1440]){
   context.market.minutes=minutes;context.renderIntervalClock();
   assert.equal(clock.dataset.duration,String(minutes));
   assert.equal(clock['aria-label'],`${shared.durationPhrase(minutes)} interval`);
   assert.equal(number.textContent,shared.durationValueLabel(minutes));
  }
+ assert.equal(clock.style['--timer-progress'],'0.4000');
+ assert.equal(clock.style['--timer-degrees'],'144.00deg');
+ assert.equal(clock.dataset.timerStatus,'open');
+});
+
+test('open prediction pane refreshes live odds on ticket quote ticks',()=>{
+  const start=source.indexOf('  /** Keep an open prediction pane');
+  const end=source.indexOf('  /** Render live pricing',start);
+  const painted=[];
+  const dialog={open:true};
+  const context={
+    submitting:false,
+    renderIntervalClock(){painted.push('clock');},
+    renderExecutionState(){painted.push('exec');},
+    $:id=>id==='prediction-dialog'?dialog:null,
+  };
+  vm.createContext(context);
+  vm.runInContext(source.slice(start,end)+';this.refreshOpenTicket=refreshOpenTicket;',context);
+  context.refreshOpenTicket();
+  assert.deepEqual(painted,['clock','exec']);
+  painted.length=0;dialog.open=false;context.refreshOpenTicket();
+  assert.deepEqual(painted,[]);
+  dialog.open=true;context.submitting=true;context.refreshOpenTicket();
+  assert.deepEqual(painted,[]);
 });

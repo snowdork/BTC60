@@ -79,7 +79,7 @@
     banner.replaceChildren(formatted.slice(0,decimal+1),digits);
   }
   let spotController=null;
-  let frameId=0,stopped=false,connectionStartedAt=0,lastPriceBroadcast=0;
+  let frameId=0,stopped=false,connectionStartedAt=0,lastPriceBroadcast=0,lastTicketQuoteAt=0;
   const /** Return live wall-clock time or the synthetic preview timeline. */ currentTime=()=>mode==='demo'?demoStart+Date.now()-demoEpoch:Date.now();
   /** Update the feed badge label and visual tone. */ function status(text,tone='amber'){$('feed-status').dataset.live=String(['LIVE','SIMULATED','SIMULATED OIL','LIVE OIL'].includes(text));$('feed-status').textContent=text;$('feed-status').className=`badge ${tone}`;}
   /** Dispatch a chart state event for the prediction ticket and market renderer. */ function broadcast(name){window.dispatchEvent(new Event(name));}
@@ -136,8 +136,12 @@
     lastPrice=price;lastPriceAt=Date.now();model.priceUpdatedAt=t;model.spot=price;model.spotStatus='ready';
     recordSecond(currentTime());
     renderBannerPrice();
-    // Card odds refresh from the 1s syncMarkets tick; avoid a second render pass here.
+    // Card odds stay on the 1s syncMarkets tick; the open prediction ticket follows each quote.
     lastPriceBroadcast=Date.now();
+    if(document.getElementById('prediction-dialog')?.open&&lastPriceBroadcast-lastTicketQuoteAt>=100){
+      lastTicketQuoteAt=lastPriceBroadcast;
+      broadcast('btc-ticket-quote');
+    }
   }
   /** Calculate an illustrative synthetic price; these values cannot execute orders. */ function demoPrice(minute,second=0){return coin.demoBase*(1+(minute*1.5+Math.sin(minute*.48)*19+Math.sin(minute*1.8)*4+Math.sin(second*.5)*1.4)/67450);}
   /** Populate the synthetic preview hour with deterministic chart points. */ function demoHistory(now) {

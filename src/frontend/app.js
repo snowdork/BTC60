@@ -62,9 +62,13 @@
     $('no-credits-banner').hidden=!exhausted;
     return exhausted;
   }
+  /** Wall time for live ticket odds so open panes do not wait on the 1s chart tick. */ function liveNow(){
+    const model=window.PredictModel;
+    return model.feedMode==='demo'?model.now:Math.max(Number(model.now)||0,Date.now());
+  }
   /** Render execution state from the latest account, market, and interface state. */ function renderExecutionState(){
     const model=window.PredictModel,state=health(),exhausted=renderCreditState();
-    const chance=market.status==='open'&&(state.ready||model.feedMode==='demo')?model.estimateChances(market,model.spot,model.now,model.volatility):null;
+    const chance=market.status==='open'&&(state.ready||model.feedMode==='demo')?model.estimateChances(market,model.spot,liveNow(),model.volatility):null;
     $('up-chance').textContent=chance?`${chance.up}%`:'—';
     $('down-chance').textContent=chance?`${chance.down}%`:'—';
     const q=renderLivePricing(chance);
@@ -257,9 +261,14 @@
     renderSegmentPredictions();
     renderChances();
   }
-  /** Estimate the selected interval probabilities from the current underlying observation. */ function liveChance(selected=market){const model=window.PredictModel;return model.estimateChances(selected,model.spot,model.now,model.volatility);}
+  /** Estimate the selected interval probabilities from the current underlying observation. */ function liveChance(selected=market){const model=window.PredictModel;return model.estimateChances(selected,model.spot,liveNow(),model.volatility);}
   /** Compute a budget-constrained order quote using live direction probabilities. */ function quoteFor(selected,direction,budget,chance=liveChance(selected)){return chance?quote({...selected,up:chance.up},direction,budget,budgetAvailable()):null;}
   /** Read the ticket stake and selected side to produce the current executable demo quote. */ function currentQuote() {return quoteFor(market,side,Number($('stake').value));}
+  /** Keep an open prediction pane on the latest spot without rebuilding market cards. */ function refreshOpenTicket(){
+    if(!$('prediction-dialog').open||submitting)return;
+    renderIntervalClock();
+    renderExecutionState();
+  }
   /** Render live pricing from the latest account, market, and interface state. */ function renderLivePricing(chance){
     const open=market.status==='open',q=open?quoteFor(market,side,Number($('stake').value),chance):null;
     $('up-price').textContent=open&&chance?`$C ${(chance.up/100).toFixed(2)}`:'—';
@@ -279,6 +288,11 @@
     $('ticket-interval-minutes').textContent=model.durationValueLabel(market.minutes);
     const unit=clock.querySelector?.('small');
     if(unit)unit.textContent=model.durationUnitLabel(market.minutes).toUpperCase();
+    const bounds=Number.isFinite(market.startsAt)&&Number.isFinite(market.endsAt)?{startsAt:market.startsAt,endsAt:market.endsAt}:null;
+    const progress=model.intervalProgress(market.minutes,liveNow(),bounds);
+    clock.style.setProperty('--timer-progress',Number(progress.fraction||0).toFixed(4));
+    clock.style.setProperty('--timer-degrees',`${Number(progress.degrees||0).toFixed(2)}deg`);
+    clock.dataset.timerStatus=progress.status;
   }
   /** Render interval details from the latest account, market, and interface state. */ function renderIntervalDetails(){
     const model=window.PredictModel,queued=market.status==='queued';
@@ -664,6 +678,7 @@
   window.addEventListener('coin-change',()=>{delete $('market-grid').dataset.selection;$('prediction-dialog').close();initialMarketChosen=false;side=null;marketsStructureKey='';renderMarkets(true);renderTicket();});
   window.addEventListener('btc-market-update',()=>{if(!initialMarketChosen){const active=markets.find(m=>m.minutes===15&&m.status==='open'&&Number.isFinite(m.strike));if(active){market=active;initialMarketChosen=true;}}renderMarkets();renderTicket();});
   window.addEventListener('btc-chances-update',()=>{renderChances();renderTicket();});
+  window.addEventListener('btc-ticket-quote',refreshOpenTicket);
   setInterval(renderPendingTimes,1000);
   renderMarkets(true);renderAccount();
 })();

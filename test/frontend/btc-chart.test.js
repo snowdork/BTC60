@@ -45,8 +45,8 @@ function chartHarness({oil=false,live=false,spotError=false,historyError=false,t
  };
  class FakeDate extends Date{static now(){return now;}}
  class Socket{constructor(){this.readyState=1;socket=this;}close(){}send(){}}
- const window={PredictMinuteTrend:require('../../src/frontend/minute-trend.js'),PredictModel:model,PredictCoins:{available:coins,getCoin:symbol=>coins.find(c=>c.symbol===symbol)||coin,formatPrice:v=>'$'+v.toFixed(2)},dispatchEvent(){},addEventListener:(name,fn)=>{events[name]=fn;}};
- const context={window,document:{getElementById:element,querySelector:s=>s.startsWith('[data-remaining')?null:element(s),querySelectorAll:s=>s==='[data-coin]'?buttons:[],addEventListener(){},createElement:()=>({dataset:{},style:{setProperty(){}},setAttribute(k,v){this[k]=v;}})},Date:FakeDate,Intl,URLSearchParams,fetch,AbortController,WebSocket:Socket,Event:class{},localStorage:{getItem(){return null;},setItem(){}},setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout(){},performance:{now:()=>frameStamp},console};
+ const window={PredictMinuteTrend:require('../../src/frontend/minute-trend.js'),PredictModel:model,PredictCoins:{available:coins,getCoin:symbol=>coins.find(c=>c.symbol===symbol)||coin,formatPrice:v=>'$'+v.toFixed(2)},dispatchEvent(event){events[event.type]?.(event);},addEventListener:(name,fn)=>{events[name]=fn;}};
+ const context={window,document:{getElementById:element,querySelector:s=>s.startsWith('[data-remaining')?null:element(s),querySelectorAll:s=>s==='[data-coin]'?buttons:[],addEventListener(){},createElement:()=>({dataset:{},style:{setProperty(){}},setAttribute(k,v){this[k]=v;}})},Date:FakeDate,Intl,URLSearchParams,fetch,AbortController,WebSocket:Socket,Event:class{constructor(type){this.type=type;}},localStorage:{getItem(){return null;},setItem(){}},setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout(){},performance:{now:()=>frameStamp},console};
  vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../../src/frontend/btc-chart.js'),'utf8'),context);
  return {element,pending,model,hour,requests,events,advance(elapsed){now+=elapsed;frameStamp+=elapsed;},select(symbol){element(`coin-${symbol}`).listeners.click();},step(){now+=1000;frameStamp+=1000;timers.at(-1)();},tick(price,elapsed=0){now+=elapsed;frameStamp+=Math.max(1000,elapsed);socket.onmessage({data:JSON.stringify({type:'ticker',product_id:model.coin.product,price:String(price),time:new Date(now).toISOString()})});timers.at(-1)();}};
 }
@@ -80,6 +80,19 @@ test('second-by-second prices survive history refreshes, coin switches and hour 
  h.tick(112,3600000);
  assert.equal(h.model.secondPoints,btc,'hour rollover keeps recent observations');
  assert(btc.some(p=>p.price===110));assert(btc.some(p=>p.price===112));
+});
+
+test('open prediction dialog gets quote ticks without waiting for the one-second sync',async()=>{
+ const h=chartHarness();await flush();
+ const quotes=[];
+ h.events['btc-ticket-quote']=()=>quotes.push(h.model.spot);
+ const dialog=h.element('prediction-dialog');dialog.open=false;
+ h.tick(120,1000);
+ assert.equal(quotes.length,0,'closed ticket stays on the shared 1s market refresh');
+ dialog.open=true;
+ h.tick(121,100);
+ h.tick(122,100);
+ assert.deepEqual(quotes,[121,122]);
 });
 
 test('live price, chart and clock refresh on each one-second tick',async()=>{

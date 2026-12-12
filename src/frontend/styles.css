@@ -113,7 +113,7 @@ body:not(.auth-page) main{padding:10px 20px 0}
 
 /* Review repeats the chosen direction in words, an arrow, and color. */
 
-.segment-prediction.won{color:var(--green);background:#00e67610;border-width:2px}.segment-prediction.lost{color:var(--red);background:#ff174410;border-width:2px}
+.segment-prediction.won{border-color:var(--green);border-width:2px}.segment-prediction.lost{border-color:var(--red);border-width:2px}
 
 
 /* Finished segments use a quiet grey surface with accessible outcome colors. */
@@ -156,8 +156,8 @@ body:not(.auth-page) main{padding:10px 20px 0}
 
 .settled-stamp.has-wager{display:flex;flex-direction:column;gap:5px;border:0;padding:0;letter-spacing:.5px}
 .wager-settlement{display:block;border:2px solid currentColor;border-radius:3px;padding:4px 6px;background:var(--surface)}
-.wager-settlement.won,.segment-prediction.won{color:var(--green)}
-.wager-settlement.lost,.segment-prediction.lost{color:var(--red)}
+.wager-settlement.won{color:var(--green)}
+.wager-settlement.lost{color:var(--red)}
 
 
 .ticket-title.sr-only{margin:0;padding:0;border:0}

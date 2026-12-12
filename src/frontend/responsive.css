@@ -838,8 +838,9 @@ body.terminal-page{height:100vh;height:100dvh;min-height:0;display:flex;flex-dir
 .play-navigation{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
 .play-prediction-tag.up{color:var(--green)}
 .play-prediction-tag.down{color:var(--red)}
-.play-prediction-tag.won{color:var(--green);border-width:2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--green) 55%,transparent)}
-.play-prediction-tag.lost{color:var(--red);border-width:2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--red) 55%,transparent)}
+/* Side keeps Up/Down text color; Won/Lost only changes the outline. */
+.play-prediction-tag.won{border-color:var(--green);border-width:2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--green) 55%,transparent)}
+.play-prediction-tag.lost{border-color:var(--red);border-width:2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--red) 55%,transparent)}
 #market-detail .detail-card-heading{flex-wrap:wrap}
 .play-prediction-tags{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 .play-prediction-tag{display:inline-flex;align-items:center;max-width:100%;line-height:1.4;border:1px solid currentColor;border-radius:6px;padding:6px 10px;font-size:12px;font-weight:700;background:color-mix(in srgb,currentColor 8%,transparent);font-variant-numeric:tabular-nums}

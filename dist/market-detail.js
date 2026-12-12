@@ -78,10 +78,11 @@
     container.dataset.signature=signature;
     container.replaceChildren(...saved.map(p=>{
       const tag=document.createElement('span');
-      const direction=p.side==='up'?'↑ Up':'↓ Down';
+      const up=p.side==='up',settled=p.settled_at!=null,won=settled&&p.outcome===p.side;
+      const direction=up?'↑ Up':'↓ Down';
       const amount=Number.isFinite(p.cost_cents)?creditFormatter.format(p.cost_cents/100):'—';
-      const result=p.settled_at==null?'':p.outcome===p.side?' · Won':' · Lost';
-      tag.className=`play-prediction-tag ${p.side==='up'?'up':'down'}`;
+      const result=settled?won?' · Won':' · Lost':'';
+      tag.className=`play-prediction-tag ${up?'up':'down'}${settled?won?' won':' lost':''}`;
       tag.textContent=`${direction} · $C ${amount} @ ${p.cents}%${result}`;
       tag.title='Saved bet amount and execution percentage';
       return tag;

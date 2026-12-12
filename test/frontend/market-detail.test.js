@@ -498,12 +498,13 @@ test('settled predictions keep their own tags with a Won or Lost outline and lab
  const start=Date.UTC(2026,10,2,17,15)/1000;
  const predictions=[
   {id:'win',mode:'contest',coin:'BTC',market_id:'15-1',starts_at:start,ends_at:start+900,side:'up',cost_cents:2500,cents:50,strike:100,close_price:101,payout_cents:5000,created_at:start+60,settled_at:start+900,outcome:'up'},
-  {id:'loss',mode:'contest',coin:'BTC',market_id:'15-1',starts_at:start,ends_at:start+900,side:'down',cost_cents:1000,cents:40,strike:100,close_price:101,payout_cents:0,created_at:start+120,settled_at:start+900,outcome:'up'}];
+  {id:'loss',mode:'contest',coin:'BTC',market_id:'15-1',starts_at:start,ends_at:start+900,side:'down',cost_cents:1000,cents:40,strike:100,close_price:101,payout_cents:0,created_at:start+120,settled_at:start+900,outcome:'up'},
+  {id:'down-win',mode:'contest',coin:'BTC',market_id:'15-1',starts_at:start,ends_at:start+900,side:'down',cost_cents:1500,cents:45,strike:100,close_price:99,payout_cents:3334,created_at:start+180,settled_at:start+900,outcome:'down'}];
  const h=detailHarness({predictions});
  const tags=h.get('play-your-bet').children;
  assert.equal(h.get('play-your-bet').hidden,false);
- assert.deepEqual(tags.map(tag=>tag.className),['play-bet-tag up won','play-bet-tag down lost']);
- assert.deepEqual(tags.map(tag=>tag.children[0].textContent),['↑ Up · 25.00 @ 50% · Won','↓ Down · 10.00 @ 40% · Lost']);
+ assert.deepEqual(tags.map(tag=>tag.className),['play-bet-tag up won','play-bet-tag down lost','play-bet-tag down won']);
+ assert.deepEqual(tags.map(tag=>tag.children[0].textContent),['↑ Up · 25.00 @ 50% · Won','↓ Down · 10.00 @ 40% · Lost','↓ Down · 15.00 @ 45% · Won']);
  const rows=tags[1].children[1].children.map(row=>row.children.map(cell=>cell.textContent));
  assert.deepEqual(rows.filter(([key])=>['Result','Close','Returned'].includes(key)),[['Result','Lost'],['Close','$101.00'],['Returned','$C 0.00']]);
  assert.equal(h.get('play-chart-frame').dataset.yourSide,'');
