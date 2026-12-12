@@ -328,11 +328,11 @@ test('completed arrows appear only with confirmed closes and follow corrected re
  h.model.candles.push(closing);h.events.get('btc-market-update')();
  assert.match(h.get('detail-cards').innerHTML,/play-settlement-arrow up/);
  assert.equal(h.get('play-now-label').textContent,'COMPLETED');
- assert.equal(h.get('play-now-label').className,'badge green');
+ assert.equal(h.get('play-now-label').className,'badge amber completed-label');
  closing[4]=99;h.events.get('btc-market-update')();
  assert.match(h.get('detail-cards').innerHTML,/play-settlement-arrow down/);
  assert.equal(h.get('play-now-label').textContent,'COMPLETED');
- assert.equal(h.get('play-now-label').className,'badge red');
+ assert.equal(h.get('play-now-label').className,'badge amber completed-label');
  assert.equal(h.field(0,'movement').hidden,false);
  assert.equal(h.field(0,'movement').textContent,'−1.00%');
  assert.equal(h.field(0,'summary').textContent,'↓ Down wins');

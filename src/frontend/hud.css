@@ -182,8 +182,10 @@ html[data-theme="light"] .hud-topbar .hud-player{box-shadow:inset 0 1px 0 #bdffe
 #market-detail .interval-play-hud #play-timeframe{font:700 italic clamp(17px,1.6vw,22px)/1.2 'Space Grotesk',sans-serif;letter-spacing:-.35px;font-variant-numeric:tabular-nums;white-space:normal;color:var(--text);text-shadow:0 0 18px color-mix(in srgb,var(--play-color) 25%,transparent)}
 #market-detail .interval-play-hud #play-now-label{animation:none;color:var(--muted);font-size:10px;align-self:center}
 #market-detail[data-state="live"] .interval-play-hud #play-now-label{color:var(--green)}
-#market-detail .interval-play-hud #play-now-label.green{color:var(--green)}
-#market-detail .interval-play-hud #play-now-label.red{color:var(--red)}
+#market-detail .interval-play-hud #play-now-label.completed-label,
+#market-detail .interval-play-hud #play-now-label.amber{
+  color:var(--amber);font-weight:800;letter-spacing:.04em;
+}
 #market-detail .interval-play-hud .play-vs-benchmark{
   font:800 12px/1.2 'JetBrains Mono',monospace;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;
 }

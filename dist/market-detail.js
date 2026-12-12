@@ -430,10 +430,9 @@
     set($('play-cursor'),'hidden',selected.status!=='open');
     set($('play-cursor').style,'left',`${cursor/10}%`);
     set($('play-cutoff').style,'left',`${100-5/(minutes*60)*100}%`);
-    const completedResult=completed?model.outcome(selected.strike,selected.close):null;
     set($('play-now-label'),'textContent',completed?'COMPLETED':state==='pending'?'PENDING':state==='live'?'':'UPCOMING');
     set($('play-now-label'),'hidden',state==='live');
-    set($('play-now-label'),'className',completed?`badge ${completedResult==='up'?'green':'red'}`:state==='pending'?'badge neutral':'');
+    set($('play-now-label'),'className',completed?'badge amber completed-label':state==='pending'?'badge neutral':'');
     const wall=Date.now();
     const urgency=intervalUrgency(selected,Math.max(now,wall));
     set($('market-detail').dataset,'urgency',urgency);
