@@ -456,7 +456,9 @@
       set(get('coin-name'),'hidden',!!model.coin.icon);
       set(get('status'),'textContent',queued?'UPCOMING':closed?(result?'COMPLETED':'PENDING'):'OPEN');
       set(get('status'),'className',`badge ${queued?'neutral':closed?(result==='up'?'green':result==='down'?'red':'neutral'):'green'}`);
-      set($('play-countdown'),'textContent',model.formatCountdown({status:m.status,startsAt:m.startsAt,endsAt:m.endsAt,now}));
+      // Settled plays keep the time range only — no "Interval ended" countdown beside it.
+      set($('play-countdown'),'textContent',closed?'':model.formatCountdown({status:m.status,startsAt:m.startsAt,endsAt:m.endsAt,now}));
+      set($('play-countdown'),'hidden',closed);
       set(get('strike'),'textContent',queued?'Set at open':price(m.strike));
       set(get('price-label'),'textContent',closed?'Closing price':'Live price');set(get('price'),'textContent',closed?price(m.close):live?price(live.price):'—');
       const displayedPrice=closed?m.close:live?.price;
