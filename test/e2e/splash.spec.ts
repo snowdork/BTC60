@@ -53,9 +53,10 @@ test('signed-out splash login CTA opens the shared auth surface', async ({ page 
   await expect(page.locator('body')).toHaveClass(/island-auth-page/);
 });
 
-test('Prediction-Den nav stub is linked and stays signed-out protected', async ({ page }) => {
+test('splash omits contest and den links, and the den stays signed-out protected', async ({ page }) => {
   await page.goto('/welcome.html');
-  await expect(page.getByRole('link', { name: 'Prediction-Den', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Prediction-Den', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Contests & winners', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Prediction-Den', exact: true })).toHaveCount(0);
+  await page.goto('/prediction-den.html');
   await expect(page).toHaveURL(/\/welcome\.html$/);
 });

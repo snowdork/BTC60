@@ -8,6 +8,27 @@
   const /** Format an hourly gain or loss. */ signed=cents=>(cents>0?'+':cents<0?'-':'')+credits(cents);
   const /** Describe a gift-card pool or award in USD. */ prizeLabel=p=>`$${(p.amount/100).toFixed(2)} gift card`;
   let snapshot=null,busy=false,before=null,chooseHour=null,followCurrent=true,recent=[],selectedHour=null,playerQuery='';
+  /** Paint the lifetime stake leaderboard, top 10, with the caller's rank. */ function renderAllTime(board){
+    const body=$('all-time-leaders');
+    body.replaceChildren();
+    const leaders=board?.leaders||[];
+    for(const row of leaders){
+      const tr=document.createElement('tr');
+      if(row.rank<=3)tr.className='podium-'+row.rank;
+      const rank=document.createElement('td');
+      rank.textContent=String(row.rank);
+      if(row.rank===1)rank.setAttribute('data-medal','1');
+      tr.append(rank);
+      for(const value of [row.name,credits(row.score_cents),row.predictions]){
+        const td=document.createElement('td');td.textContent=value;tr.append(td);
+      }
+      body.append(tr);
+    }
+    $('all-time-empty').hidden=leaders.length>0;
+    $('all-time-count').textContent=leaders.length?`Top ${Math.min(leaders.length,10)}`:'';
+    const mine=board?.mine;
+    $('all-time-mine').textContent=mine?`Your rank: ${mine.rank} · ${credits(mine.score_cents)}`:'You have no all-time points yet.';
+  }
   /** Fill a standings table body from top-10 leader rows. */ function fillLeaders(bodyId,emptyId,period,{searchable=false}={}){
     const body=$(bodyId);body.replaceChildren();
     const query=searchable?playerQuery.trim().toLowerCase():'';
@@ -96,7 +117,10 @@
       chart.append(button);
     }
     const selected=chart.querySelector('[data-selected="true"]');
-    if(selected)selected.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});
+    if(selected&&chart.clientWidth){
+      const left=selected.offsetLeft-(chart.clientWidth-selected.offsetWidth)/2;
+      chart.scrollLeft=Math.max(0,left);
+    }
   }
   /** Build period choices while retaining the selection within the loaded history page. */ function periods(){
     const selected=$('contest-period').value;
@@ -119,6 +143,7 @@
     $('contest-wallet').textContent=credits(spendable);
     $('contest-reset').textContent=utc(wallet.resets_at);
     $('contest-tally').textContent=signed(wallet.net_cents);
+    renderAllTime(snapshot.allTime);
     const dailyNote=wallet.dailyBonusEligible
       ?` Today's daily grant is ${credits(wallet.dailyBonusCredits*100)} (signup day, or you were active in the prior 24 hours).`
       :` No daily grant today—stay active on a GMT day to unlock the next day's ${credits(wallet.dailyCredits*100)} daily bonus.`;
@@ -199,7 +224,19 @@
   }
   /** Load a particular GMT hour, including older records outside the current page. */ function jump(hour){
     if(busy)return;
+    showContestTab('contest-hour');
     followCurrent=false;chooseHour=hour;before=hour+1;refresh();
+  }
+  /** Show one contest board and keep the tablist in sync. */ function showContestTab(panelId){
+    if(typeof document.querySelectorAll!=='function')return;
+    const tabs=[...document.querySelectorAll('.contest-tab')];
+    for(const tab of tabs){
+      const selected=tab.getAttribute('aria-controls')===panelId;
+      tab.setAttribute('aria-selected',String(selected));
+      tab.tabIndex=selected?0:-1;
+      const panel=document.getElementById(tab.getAttribute('aria-controls'));
+      if(panel)panel.hidden=!selected;
+    }
   }
   $('contest-period').addEventListener('change',()=>{followCurrent=false;selectedHour=snapshot.contests.find(p=>String(p.id)===$('contest-period').value)?.starts_at??null;render();});
   $('contest-refresh').addEventListener('click',refresh);
@@ -243,5 +280,31 @@
   });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
   setInterval(refresh,15000);
-  refresh();
+  /** Paint the current hour as soon as the session is known, instead of waiting for the 15s poll. */
+  function openBoard(){
+    if(!window.Predict60Account?.user)return false;
+    refresh();
+    return true;
+  }
+  if(!openBoard()){
+    const onReady=()=>{if(openBoard())window.removeEventListener('account-update',onReady);};
+    window.addEventListener('account-update',onReady);
+    window.Predict60Account?.loaded?.then(()=>openBoard());
+  }
+  if(typeof document.querySelectorAll==='function'){
+    const tabs=[...document.querySelectorAll('.contest-tab')];
+    const tablist=document.querySelector('.contest-tabs');
+    tabs.forEach(tab=>tab.addEventListener('click',()=>showContestTab(tab.getAttribute('aria-controls'))));
+    tablist?.addEventListener('keydown',event=>{
+      const step=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:event.key==='Home'?0:event.key==='End'?tabs.length-1:null;
+      if(step===null)return;
+      event.preventDefault();
+      const current=Math.max(0,tabs.findIndex(tab=>tab.getAttribute('aria-selected')==='true'));
+      const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(current+step+tabs.length)%tabs.length;
+      tabs[next].focus();
+      showContestTab(tabs[next].getAttribute('aria-controls'));
+    });
+    const hash=typeof location!=='undefined'?(location.hash||'').replace(/^#/,''):'';
+    if(tabs.some(tab=>tab.getAttribute('aria-controls')===hash))showContestTab(hash);
+  }
 })();

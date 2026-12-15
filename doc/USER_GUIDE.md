@@ -124,10 +124,14 @@ such as `↑ Up · 25.00 @ 62%`; predictions on both sides are never merged into
 single summary. A settled prediction keeps its tag and adds **Won** or **Lost**,
 with the outline turning green for a win and red for a loss. Hover a tag, or focus it with the keyboard, to see its side,
 stake, share price, shares, payout and profit if correct, starting price and
-placement time. The **Last 6** strip under the graph lists your six most recent
+placement time. The **Last 10** strip under the graph lists your ten most recent
 settled predictions, and **Active predictions** lists pending ones. Each chip
 puts the interval clock and coin icon on the top row, and shows the up/down
-percentage move in the chip and its tooltip.
+percentage move in the chip. Hover or focus a Last 10 chip to open a details
+card above it: side, stake, share price, shares, start and close, move, return,
+profit, window, and placement time. Directly under those chips, a
+**Last 50** row of small green and red dots shows the longer win/loss history,
+oldest on the left and newest on the right.
 Finished intervals show **COMPLETED** in green for an Up result or red for Down,
 matching Hour view. Missing settlement candles show a neutral **PENDING** badge.
 The completed result shows the winning direction and percentage change in green
@@ -168,7 +172,7 @@ history is never replaced with invented observations or settlement values.
 
 1. Choose an open play with a fresh price and starting benchmark.
 2. Use **Predict** to open the Predict pane, or tap **Up % / Down %** to preselect
-   a direction. The pane header shows the coin and interval icons beside
+   a direction. The pane header shows the interval clock, then the coin icon, beside
    **Predict**, with the UTC range beneath. Opening the pane never places an order.
 3. Choose **Up** or **Down**. Until you enter an amount, the credits field
    flashes to prompt you.
@@ -206,7 +210,10 @@ The terminal shows pending predictions. Open prediction history from the menu
 or portfolio control to filter All/Pending/Wins/Losses and inspect cost, return
 and profit/loss. A settled row shows the same prediction tag as the playfield,
 green **Won** or red **Lost**, including the side, stake, and share price. Realized profit/loss and win rate use settled predictions only;
-pending credit commitments are shown separately.
+pending credit commitments are shown separately. **Historical points** are the
+lifetime sum of every prediction stake. Placing a prediction adds that stake.
+Settlement does not reduce the total. It appears under the balance and on the
+portfolio, and a server restart keeps the saved tally.
 
 Account pages check settlement every 15 seconds while visible, and the server
 worker retries every 30 seconds. Restarting the app retries overdue predictions.
@@ -226,6 +233,9 @@ appear only after all of that period's entries settle, and equal scores share th
 same rank.
 
 The terminal's previous-hour summary and contest pages show your standing.
+Contests & winners opens on the Hour tab as soon as your session is ready. All time, Today, Yesterday, History, Prizes and Rules are the other tabs. A link to the 24-hour pulse opens History.
+**All Time Points** lists the top 10 players by the lifetime sum of stakes placed, and shows your rank.
+**Return to Play** in the header goes back to the prediction screen.
 Any configured gift-card prize remains subject to organizer review; automated
 external prize delivery is not implemented.
 
@@ -233,7 +243,7 @@ external prize delivery is not implemented.
 
 Predict60 is a social site for prediction fans. **Prediction-Den** is the
 community floor — rooms for desk chatter, coin calls, long plays and contest
-night. Open it from welcome, the terminal menu, contests or portfolio. Live chat
+night. Open it from the terminal menu, contests or portfolio. Live chat
 is not open yet; the page is a signed-in stub and does not send or store
 messages. Guests are sent back to welcome.
 

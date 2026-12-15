@@ -523,3 +523,52 @@ test('open prediction pane refreshes live odds on ticket quote ticks',()=>{
   dialog.open=true;context.submitting=true;context.refreshOpenTicket();
   assert.deepEqual(painted,[]);
 });
+
+test('last 10 chips open a details tooltip above the chip',()=>{
+  const start=source.indexOf('function lastTenDetails(');
+  const end=source.indexOf('  /** Render account from',start);
+  const nodes=new Map();
+  const make=tag=>{
+    const el={tag,className:'',hidden:false,dataset:{},style:{},children:[],listeners:{},offsetWidth:240,offsetHeight:180,tabIndex:0,
+      setAttribute(key,value){this[key]=value;},
+      append(...kids){this.children.push(...kids);this.childNodes=this.children;},
+      replaceChildren(...kids){this.children=kids;this.childNodes=kids;},
+      addEventListener(type,fn){this.listeners[type]=fn;},
+      getBoundingClientRect(){return {left:20,top:200,right:120,bottom:240,width:100,height:40};},
+      get textContent(){return this.children.map(child=>typeof child==='string'?child:child.textContent||'').join('');},
+      set textContent(value){this.children=[String(value)];this.childNodes=this.children;}
+    };
+    el.childNodes=el.children;
+    return el;
+  };
+  const strip=make('div'),list=make('ol'),dots=make('ol'),body=make('body');
+  nodes.set('prediction-trend',strip);nodes.set('prediction-trend-list',list);nodes.set('prediction-history-dots',dots);
+  const document={getElementById:id=>nodes.get(id)||body.children.find(child=>child.id===id)||null,createElement:make,body};
+  const prediction={mode:'contest',id:'p1',coin:'BTC',market_id:'15-1',side:'up',outcome:'up',settled_at:200,starts_at:100,ends_at:190,created_at:120,cost_cents:2500,payout_cents:5000,cents:50,strike:100,close_price:110};
+  const context={
+    document,window:{innerWidth:1200,innerHeight:800,PredictModel:require('../../src/frontend/market-model.js'),PredictSegmentCard:{priceMovement:()=>({direction:'up',percent:10})}},
+    account:{user:{id:1},predictions:[prediction]},
+    $:id=>nodes.get(id),
+    money:value=>`$C ${Number(value).toFixed(2)}`,
+    price:value=>`$${value}`,
+    moveText:()=>'↑ +10%',
+    currency:{format:value=>Number(value).toFixed(2)},
+    chipIdentity:()=>make('span'),
+  };
+  vm.createContext(context);
+  vm.runInContext(source.slice(start,end)+';renderPredictionTrend();',context);
+  const chip=list.children[0];
+  assert.equal(chip.className,'hud-trend-item win');
+  assert.match(chip['aria-label'],/Stake: \$C 25\.00/);
+  assert.match(chip['aria-label'],/Share price: 50%/);
+  chip.listeners.mouseenter();
+  const tip=body.children.find(child=>child.id==='hud-trend-tooltip');
+  assert.equal(tip.hidden,false);
+  assert.equal(tip.style.top,'12px');
+  assert.match(tip.textContent,/Stake\$C 25\.00/);
+  assert.match(tip.textContent,/Returned\$C 50\.00/);
+  chip.listeners.mouseleave();
+  assert.equal(tip.hidden,true);
+  assert.equal(dots.children.length,1);
+  assert.equal(dots.children[0].children[0].className,'hud-history-dot win');
+});

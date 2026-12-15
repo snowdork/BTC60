@@ -523,6 +523,21 @@ def initialize():
             """)
             conn.execute('INSERT INTO catalog_migrations VALUES(9)')
 
+        # Lifetime placed-stake tally. Backfill once, then each new prediction adds its cost.
+        if not conn.execute('SELECT 1 FROM catalog_migrations WHERE version=10').fetchone():
+            columns = {row['name'] for row in conn.execute('PRAGMA table_info(users)')}
+            if 'historical_points_cents' not in columns:
+                conn.execute('ALTER TABLE users ADD COLUMN historical_points_cents INTEGER NOT NULL DEFAULT 0')
+            conn.execute('''UPDATE users SET historical_points_cents=(
+              SELECT COALESCE(SUM(cost_cents),0) FROM predictions WHERE predictions.user_id=users.id)''')
+            conn.execute('''CREATE TRIGGER IF NOT EXISTS historical_points_insert
+              AFTER INSERT ON predictions
+              BEGIN
+                UPDATE users SET historical_points_cents=historical_points_cents+NEW.cost_cents
+                WHERE id=NEW.user_id;
+              END''')
+            conn.execute('INSERT INTO catalog_migrations VALUES(10)')
+
         if oilprice_api.configured():
             for symbol,product in oilprice_api.SYMBOLS.items():
                 conn.execute("UPDATE instrument_sources SET provider='oilpriceapi',product=? WHERE coin=?",(product,symbol))
@@ -839,7 +854,7 @@ class Handler(SimpleHTTPRequestHandler):
                           "JOIN coins i ON i.symbol=p.coin LEFT JOIN prediction_sources ps ON ps.prediction_id=p.id "
                           "LEFT JOIN settlements s ON s.prediction_id=p.id WHERE p.user_id=?")
         with connect() as conn:
-            user = conn.execute('SELECT id,name,email,balance_cents FROM users WHERE id=?', (session['user_id'],)).fetchone()
+            user = conn.execute('SELECT id,name,email,balance_cents,historical_points_cents FROM users WHERE id=?', (session['user_id'],)).fetchone()
             # Keep every unsettled row; cap settled history so 15s polls stay bounded.
             unsettled = [dict(row) for row in conn.execute(
                 prediction_sql + ' AND s.prediction_id IS NULL ORDER BY p.created_at DESC',

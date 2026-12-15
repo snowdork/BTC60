@@ -557,9 +557,11 @@ class AccountsTest(unittest.TestCase):
             self.assertEqual(account['contestWallet']['remaining_cents'], 1995000)
             self.assertFalse(account['contestWallet']['hourBonusPending'])
             self.assertEqual(len(account['predictions']), 1)
+            self.assertEqual(account['user']['historical_points_cents'], 5000)
             status, replay, _ = self.request('POST', '/api/predictions', order, cookie, csrf)
             self.assertEqual(replay['user']['balance_cents'], account['user']['balance_cents'])
             self.assertEqual(replay['contestWallet'], account['contestWallet'])
+            self.assertEqual(replay['user']['historical_points_cents'], 5000)
             self.assertEqual(len(replay['predictions']), 1)
             bad = dict(order, requestId='test-request-00000002', budget=0)
             self.assertEqual(self.request('POST', '/api/predictions', bad, cookie, csrf)[0], 400)
@@ -574,17 +576,37 @@ class AccountsTest(unittest.TestCase):
             server.settle_due()
         _, settled, _ = self.request('GET', '/api/account', cookie=cookie)
         self.assertEqual(settled['user']['balance_cents'], 1000000)
+        self.assertEqual(settled['user']['historical_points_cents'], 5000)
         self.assertEqual(settled['predictions'][0]['payout_cents'], 7353)
         self.assertEqual(settled['predictions'][0]['mode'], 'contest')
         self.assertEqual(settled['predictions'][0]['outcome'], 'up')
         status, _, other_cookie = self.request('POST', '/api/signup', {'confirmPassword': 'pass-456', 'signupCode': '777', 'name': 'Other', 'email': 'other@example.com', 'password': 'pass-456'})
         self.assertEqual(status, 200)
-        self.assertEqual(self.request('GET', '/api/account', cookie=other_cookie)[1]['predictions'], [])
+        other = self.request('GET', '/api/account', cookie=other_cookie)[1]
+        self.assertEqual(other['predictions'], [])
+        self.assertEqual(other['user']['historical_points_cents'], 0)
         with server.connect() as conn:
             saved = conn.execute('SELECT password_hash FROM users LIMIT 1').fetchone()[0]
             self.assertNotEqual(saved, 'pass-123')
         self.assertEqual(self.request('POST', '/api/logout', {}, cookie, csrf)[0], 200)
         self.assertEqual(self.request('GET', '/api/account', cookie=cookie)[0], 401)
+
+    def test_historical_points_backfill_on_restart_then_grow_only_when_a_prediction_is_saved(self):
+        with server.connect() as conn:
+            conn.execute('DROP TRIGGER IF EXISTS historical_points_insert')
+            conn.execute('DELETE FROM catalog_migrations WHERE version=10')
+            user_id = conn.execute("INSERT INTO users(name,email,password_hash,salt,created_at) VALUES('Hist','hist@example.com','','salt',1)").lastrowid
+            conn.execute('INSERT INTO predictions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', ('hist-1', user_id, 'hist-request-00000001', 'BTC', '60-0', 'up', 0, 3600, 100, 50, 10, 2500, 1))
+            conn.execute('UPDATE users SET historical_points_cents=0 WHERE id=?', (user_id,))
+        server.initialize()
+        with server.connect() as conn:
+            self.assertEqual(conn.execute('SELECT historical_points_cents FROM users WHERE id=?', (user_id,)).fetchone()[0], 2500)
+            conn.execute('INSERT INTO predictions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', ('hist-2', user_id, 'hist-request-00000002', 'BTC', '60-0', 'down', 0, 3600, 100, 40, 10, 1000, 2))
+            self.assertEqual(conn.execute('SELECT historical_points_cents FROM users WHERE id=?', (user_id,)).fetchone()[0], 3500)
+        server.initialize()
+        with server.connect() as conn:
+            self.assertEqual(conn.execute('SELECT historical_points_cents FROM users WHERE id=?', (user_id,)).fetchone()[0], 3500)
+            self.assertEqual(conn.execute('SELECT count(*) FROM catalog_migrations WHERE version=10').fetchone()[0], 1)
 
     def test_live_execution_accepts_updated_benchmark_and_quote_until_cutoff(self):
         _, _, cookie = self.request('POST', '/api/signup', {'confirmPassword': 'pass-123', 'signupCode': '777', 'name': 'Live', 'email': 'live@example.com', 'password': 'pass-123'})

@@ -67,9 +67,12 @@ prediction cutoffs 5 seconds before the end. Historical views hide current
 time markers. The theme applies to the surrounding controls and cards, not the
 black plot background.
 
-A **Last 6** prediction-trend strip under the Interval graph shows the most recent
+A **Last 10** prediction-trend strip under the Interval graph shows the most recent
 settled contest results (win/loss tone, coin, compact interval badge, signed
-net, and the start-to-close % move in the chip and tooltip). **Active
+net, and the start-to-close % move in the chip). Hover or focus a chip to open a
+details card above it. Beneath the chips, a
+**Last 50** row of green and red dots shows the longer win/loss history, oldest
+on the left. **Active
 predictions** chips show each pending prediction's live % move from its start
 price. The Interval HUD gives every open prediction its own green/red
 `.play-bet-tag` (`renderYourBets` in `market-detail.js`) with a hover/focus
@@ -316,8 +319,9 @@ rooms for general desk chatter, coin calls and long-play reads, with contests an
 settled results feeding the conversation. The shipped page is still a signed-in
 stub (room list, empty thread, disabled composer) — no messages are sent or
 stored yet. Guests who open the Den URL are redirected to welcome like other
-protected pages. Nav links appear on welcome, terminal menu, contests and
+protected pages. Nav links appear on the terminal menu, contests and
 portfolio so the community floor is discoverable before live chat ships.
+The signed-out splash header keeps theme, log in and join only.
 Product direction: fans gather here around plays, not a generic chat product
 bolted on beside the terminal.
 
@@ -341,7 +345,7 @@ bolted on beside the terminal.
 | `src/backend/server.py` | Static serving, catalog/account API, orders, settlements, protected Den |
 | `scripts/database.py` | Explicit initialization, status, backup, reset |
 
-SQLite stores users, hashed sessions, predictions, settlements, coins, and migration versions. Each player receives 10,000 contest credits per GMT day, plus 10,000 more the first time they play in a GMT hour. Unused credits reset at 00:00 GMT. Hourly and daily contests finalize after all entries settle. Passwords use salted scrypt; sessions use HttpOnly/SameSite cookies and CSRF tokens. Account data persists across browser sessions and server restarts. Local storage holds presentation preferences rather than balances or saved orders.
+SQLite stores users, hashed sessions, predictions, settlements, coins, and migration versions. `users.historical_points_cents` is the lifetime sum of prediction stakes. Contests & winners lists the top 10 as All Time Points. Migration 10 backfills it from saved orders, and each new prediction adds its stake. Each player receives 10,000 contest credits per GMT day, plus 10,000 more the first time they play in a GMT hour. Unused credits reset at 00:00 GMT. Hourly and daily contests finalize after all entries settle. Passwords use salted scrypt; sessions use HttpOnly/SameSite cookies and CSRF tokens. Account data persists across browser sessions and server restarts. Local storage holds presentation preferences rather than balances or saved orders.
 
 Browser POST origins must exactly match `P60_HOST` or an alias in
 `P60_ADDITIONAL_ORIGINS`, including scheme and port. Localhost access to the

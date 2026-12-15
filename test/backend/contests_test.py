@@ -50,6 +50,7 @@ class ContestTest(unittest.TestCase):
             self.assertTrue(wallet['hourBonusPending'])
             self.assertEqual(wallet['hourBonusCredits'], 10000)
             self.assertFalse(wallet['hourBonusSplash'])
+            self.assertEqual(wallet['historical_points_cents'], 0)
 
     def test_presence_awards_hourly_grant_with_splash(self):
         with server.connect() as conn:
@@ -71,6 +72,7 @@ class ContestTest(unittest.TestCase):
             wallet = contests.wallet(conn, 1, self.day + 100)
             self.assertEqual(wallet['remaining_cents'], 500000)
             self.assertEqual(wallet['playedHours'], 1)
+            self.assertEqual(wallet['historical_points_cents'], 1500000)
             self.assertFalse(wallet['hourBonusPending'])
             self.assertEqual(conn.execute("SELECT source FROM contest_hour_grants WHERE starts_at=?", (self.day,)).fetchone()[0], 'play')
             self.assertEqual(conn.execute("SELECT daily_id IS NOT NULL FROM contest_entries WHERE prediction_id='first'").fetchone()[0], 1)
@@ -153,6 +155,9 @@ class ContestTest(unittest.TestCase):
             self.assertEqual(board['previousDaily']['winners'][0]['user_id'], 1)
             self.assertEqual(board['dayReset']['finalized'], 1)
             self.assertLessEqual(len(board['previousDaily']['leaders']), contests.LEADERBOARD_LIMIT)
+            self.assertEqual([row['name'] for row in board['allTime']['leaders']], ['Player 1', 'Player 2', 'Player 3'])
+            self.assertEqual({row['rank'] for row in board['allTime']['leaders']}, {1})
+            self.assertEqual(board['allTime']['mine'], {'rank': 1, 'score_cents': 100000})
             live = contests.wallet(conn, 1, self.day + 86400 + 60, present=True)
             self.assertEqual(live['remaining_cents'], 2000000)
 

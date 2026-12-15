@@ -121,6 +121,7 @@
           id:p.id,coin:p.coin,side:p.side,minutes,won,netCents,strike:p.strike,close:p.close_price,
           interval:isPlayDuration(minutes)?`${durationValueLabel(minutes)}${isLongPlay(minutes)?'h':'m'}`:`${minutes}m`,
           amount:formatCredits(netCents/100,{signed:true}),
+          costCents:p.cost_cents,cents:p.cents,payoutCents:p.payout_cents,createdAt:p.created_at,startsAt:p.starts_at,endsAt:p.ends_at,
         };
       });
   }

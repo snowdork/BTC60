@@ -23,6 +23,7 @@
     $('portfolio-balance').textContent=money(account.contestWallet?.remaining_cents||0);$('portfolio-profit').textContent=signed(stats.profitCents);$('portfolio-profit').style.color=stats.profitCents>=0?'var(--green)':'var(--red)';
     $('portfolio-record').textContent=`${stats.wins} / ${stats.losses}`;$('portfolio-rate').textContent=stats.winRate==null?'No settled predictions':`${stats.winRate}% win rate`;
     $('portfolio-pending').textContent=stats.pending;$('portfolio-exposure').textContent=money(stats.pendingCostCents)+' committed';
+    $('portfolio-points').textContent=money(Number(account.user.historical_points_cents)||0);
     const predictions=model.sortPredictions(categoryPredictions.filter(p=>filter==='all'||(filter==='pending'?p.settled_at==null:model.result(p)===filter)),sortColumn,sortDirection);
     document.querySelectorAll('[data-sort]').forEach(button=>{const active=button.dataset.sort===sortColumn;button.closest('th').setAttribute('aria-sort',active?(sortDirection==='asc'?'ascending':'descending'):'none');button.querySelector('.sort-indicator').textContent=active?(sortDirection==='asc'?'↑':'↓'):'↕';});
     $('history-count').textContent=`(${predictions.length})`;$('history-empty').hidden=predictions.length>0;

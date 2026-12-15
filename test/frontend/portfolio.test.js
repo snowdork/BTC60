@@ -16,7 +16,7 @@ test('settled history rows show a Won or Lost prediction tag',()=>{
   el.firstChild=el;
   return el;
  };
- const ids=['portfolio-message','portfolio-content','portfolio-login','portfolio-refresh','portfolio-balance','portfolio-profit','portfolio-record','portfolio-rate','portfolio-pending','portfolio-exposure','history-count','history-empty','history-rows','portfolio-category'];
+ const ids=['portfolio-message','portfolio-content','portfolio-login','portfolio-refresh','portfolio-balance','portfolio-profit','portfolio-record','portfolio-rate','portfolio-pending','portfolio-exposure','portfolio-points','history-count','history-empty','history-rows','portfolio-category'];
  ids.forEach(id=>nodes.set(id,node()));
  const predictions=[
   {mode:'contest',coin:'BTC',category:'crypto',market_id:'15-1',side:'up',outcome:'up',settled_at:200,starts_at:100,ends_at:190,cost_cents:2500,payout_cents:5000,cents:50,contracts:50,strike:100,close_price:101,source:'Coinbase'},
@@ -30,7 +30,7 @@ test('settled history rows show a Won or Lost prediction tag',()=>{
   hidden:false,
   addEventListener(){}
  };
- const window={Predict60Account:{ready:true,user:{id:1},contestWallet:{remaining_cents:100},predictions,error:null},Predict60Portfolio:require('../../src/frontend/portfolio-model.js'),PredictModel:{formatPlayBadge:m=>`${m} MIN`},addEventListener(){}};
+ const window={Predict60Account:{ready:true,user:{id:1,historical_points_cents:4000},contestWallet:{remaining_cents:100},predictions,error:null},Predict60Portfolio:require('../../src/frontend/portfolio-model.js'),PredictModel:{formatPlayBadge:m=>`${m} MIN`},addEventListener(){}};
  vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../../src/frontend/portfolio.js'),'utf8'),{window,document,fetch:async()=>{throw Error('offline');},setInterval(){},Intl,Date});
  const tags=nodes.get('history-rows').children.map(row=>row.children.find(cell=>cell.children?.[0]?.className?.startsWith('play-prediction-tag')||cell.children?.[0]?.className==='badge amber').children[0]);
  assert.equal(tags[0].className,'play-prediction-tag up won');
@@ -41,4 +41,5 @@ test('settled history rows show a Won or Lost prediction tag',()=>{
  assert.equal(tags[1].children[1].className,'prediction-result lost');
  assert.equal(tags[2].className,'badge amber');
  assert.equal(tags[2].textContent,'Pending');
+ assert.equal(nodes.get('portfolio-points').textContent,'$C 40.00');
 });

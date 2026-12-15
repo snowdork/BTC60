@@ -484,6 +484,7 @@ def wallet(conn, user_id, now=None, present=False):
     played = sorted(_played_hours(conn, user_id, day))
     state = _wallet_state(conn, user_id, day, hour)
     pending = state['hour_bonus_pending']
+    points = conn.execute('SELECT historical_points_cents FROM users WHERE id=?', (user_id,)).fetchone()
     return {
         'dailyCredits': DAILY_CREDITS,
         'hourlyCredits': HOURLY_CREDITS,
@@ -499,6 +500,7 @@ def wallet(conn, user_id, now=None, present=False):
         'remaining_cents': state['remaining_cents'],
         'spent_cents': totals['spent'],
         'net_cents': totals['net'],
+        'historical_points_cents': int(points['historical_points_cents'] or 0) if points else 0,
         'pending': totals['pending'],
         'starts_at': hour,
         'day_starts_at': day,
@@ -590,6 +592,28 @@ def _decorate(conn, period, user_id, now, pools):
     return entry
 
 
+def all_time_board(conn, user_id, limit=LEADERBOARD_LIMIT):
+    """Top lifetime stake totals. Equal totals share a rank. The caller is reported even outside the top list."""
+    rows = conn.execute('''
+        SELECT u.id AS user_id, u.name, u.historical_points_cents AS score_cents,
+          (SELECT COUNT(*) FROM predictions p WHERE p.user_id=u.id) AS predictions,
+          1+(SELECT COUNT(*) FROM users higher WHERE higher.historical_points_cents>u.historical_points_cents) AS rank
+        FROM users u
+        WHERE u.historical_points_cents>0
+        ORDER BY u.historical_points_cents DESC, u.id
+        LIMIT ?''', (limit,)).fetchall()
+    mine_row = conn.execute('''
+        SELECT historical_points_cents AS score_cents,
+          CASE WHEN historical_points_cents>0 THEN
+            1+(SELECT COUNT(*) FROM users higher WHERE higher.historical_points_cents>users.historical_points_cents)
+          END AS rank
+        FROM users WHERE id=?''', (user_id,)).fetchone()
+    mine = None
+    if mine_row is not None and mine_row['score_cents']:
+        mine = {'rank': mine_row['rank'], 'score_cents': int(mine_row['score_cents'])}
+    return {'leaders': [dict(row) for row in rows], 'mine': mine}
+
+
 def dashboard(conn, user_id, now=None, before=None, kind='hourly'):
     """Return current/recent contests, the caller's awards, and public prize descriptions."""
     now = int(time.time()) if now is None else now
@@ -632,6 +656,7 @@ def dashboard(conn, user_id, now=None, before=None, kind='hourly'):
             'next_before': next_before, 'kind': kind,
             'daily': daily_view,
             'previousDaily': previous_daily,
+            'allTime': all_time_board(conn, user_id),
             'dayReset': day_reset,
             'lastDay': last_day_score(conn, user_id, now),
             'rules': {'version': RULE_VERSION, 'dailyCredits': DAILY_CREDITS, 'hourlyCredits': HOURLY_CREDITS,

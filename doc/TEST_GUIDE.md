@@ -454,7 +454,8 @@ and order execution require separate checks.
 8. Ensure one-minute plays, the old view toolbar, and the removed trend title do
    not reappear. History, predictions, menu navigation (including Prediction-Den),
    themes, and rotation controls remain usable. With settled contest history,
-   the HUD **Last 6** strip shows recent win/loss rows; with none it stays hidden.
+   the **Last 10** strip under the graph shows recent win/loss rows, with a
+   Last 50 green/red dot history beneath it; with none it stays hidden.
 9. Inspect a compact segment: coin/interval/status header, prominent live/closing
    price, smaller starting price, actual percentage movement, Up/Down estimates,
    Predict/Result/Details and a short countdown footer. Live/upcoming cards omit
@@ -475,7 +476,8 @@ and order execution require separate checks.
    interval the same tags remain, reading **Won** or **Lost** with a green or red
    outline. Hover or tab to a tag
    to see side, stake, share price, shares, payout/profit, start price and placed
-   time. The Last 6 strip sits under the graph; it and the Active predictions
+   time. The Last 10 strip sits under the graph, with the Last 50 win/loss dots
+   on the next row; it and the Active predictions
    chips show each prediction's up/down % move in the chip and tooltip.
 12. Open the Predict pane. The header shows the coin and interval icons beside
    **Predict** with the UTC range beneath; no source/rule text. **Shares
@@ -618,8 +620,9 @@ Use a rendered browser at desktop and narrow mobile widths, in both themes:
    beside the welcome copy on desktop and below it on mobile. It must not cause
    horizontal scrolling or obscure signup/login actions.
 4. Open login and signup. Both reuse the island-auth surface and the same
-   `prediction-master-splash.webp` backdrop. Signed-out Prediction-Den links
-   return to welcome; signed-in Prediction-Den shows the social-floor stub
+   `prediction-master-splash.webp` backdrop. The splash header does not link to
+   Contests & winners or Prediction-Den. Opening the Den URL while signed out
+   returns to welcome; signed-in Prediction-Den shows the social-floor stub
    (prediction fans hangout; no live messaging yet).
 5. Sign in and open category selection. Confirm Crypto remains usable while
    Oil/Weather remain coming soon, and the catalog can surface up to fifteen

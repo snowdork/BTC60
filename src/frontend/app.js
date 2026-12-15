@@ -388,6 +388,12 @@
     $('ticket-note').textContent=!open?(queued?'Select an open market to make a prediction.':Number.isFinite(settleStrike)&&Number.isFinite(settleClose)?`Settlement: ${outcome(settleStrike,settleClose)==='up'?'Up':'Down'} at ${price(settleClose)}.`:'Waiting for market history.'):!q?(side===null?'Choose Up or Down to predict.':'Enter at least $C 1 within your available balance.'):'Bets close 5s before interval end · No real money';
     $('settlement-description').textContent=!Number.isFinite(settleStrike)&&!queued?'Waiting for a benchmark from minute history.':queued?'The starting benchmark is set when this interval opens.':`Up wins if the closing minute-candle close is at least ${price(settleStrike)}. An unchanged price resolves Up.${window.PredictModel.coin.feed==='twelvedata'?' Twelve Data oil minute close · USD/barrel.':window.PredictModel.coin.feed==='simulated'?' Simulated oil benchmark · USD/barrel.':''}`;
     $('balance').textContent='$C '+currency.format(balance());
+    const placed=$('historical-points');
+    if(placed){
+      const placedCents=Number(account.user?.historical_points_cents)||0;
+      placed.hidden=!account.user;
+      placed.textContent='Placed $C '+currency.format(placedCents/100);
+    }
     renderExecutionState();
   }
   let pendingSignature='';
@@ -430,7 +436,7 @@
     });
     renderActiveMoves();
   }
-  /** Interval clock and coin icon for the top row of an Active or Last 6 chip. */
+  /** Interval clock and coin icon for the top row of an Active or Last 10 chip. */
   function chipIdentity(minutes,coinSymbol){
     const row=document.createElement('span');
     row.className='hud-chip-identity';
@@ -601,20 +607,83 @@
       $('last-hour-range').textContent='—';$('last-hour-score').textContent='—';$('last-hour-state').textContent=account.user?'Loading results…':'Log in to see your score';
     }
   }
-  /** Paint the top HUD strip for the last six settled win/loss results. */ function renderPredictionTrend(){
-    const strip=$('prediction-trend'),list=$('prediction-trend-list');
+  /** Detail rows for a Last 10 chip tooltip. */ function lastTenDetails(row){
+    const stake=Number.isFinite(row.costCents)?row.costCents/100:NaN;
+    const shares=Number.isFinite(row.costCents)&&row.cents>0?row.costCents/row.cents:NaN;
+    const movement=window.PredictSegmentCard?.priceMovement?.(row.strike,row.close);
+    const windowLabel=Number.isFinite(row.startsAt)&&Number.isFinite(row.endsAt)?`${new Date(row.startsAt*1000).toISOString().slice(11,16)}–${new Date(row.endsAt*1000).toISOString().slice(11,16)} UTC`:'—';
+    const placed=Number.isFinite(row.createdAt)?`${new Date(row.createdAt*1000).toISOString().slice(11,19)} UTC`:'—';
+    return [
+      [`${row.coin} · ${row.interval}`,row.won?'Won':'Lost'],
+      ['Side',row.side==='up'?'↑ Up':'↓ Down'],
+      ['Stake',Number.isFinite(stake)?money(stake):'—'],
+      ['Share price',Number.isFinite(row.cents)?`${row.cents}% · ${money(row.cents/100)}`:'—'],
+      ['Shares',Number.isFinite(shares)?currency.format(shares):'—'],
+      ['Start',price(row.strike)],
+      ['Close',price(row.close)],
+      ['Move',movement?moveText(movement):'—'],
+      ['Returned',Number.isFinite(row.payoutCents)?money(row.payoutCents/100):'—'],
+      ['Profit',row.amount],
+      ['Window',windowLabel],
+      ['Placed',placed],
+    ];
+  }
+  /** Floating details card so the Last 10 tooltip is not clipped by the chip row. */ function trendTooltip(){
+    let tip=document.getElementById('hud-trend-tooltip');
+    if(tip)return tip;
+    tip=document.createElement('div');
+    tip.id='hud-trend-tooltip';
+    tip.className='hud-trend-tooltip';
+    tip.setAttribute('role','tooltip');
+    tip.hidden=true;
+    document.body.append(tip);
+    return tip;
+  }
+  /** Place the Last 10 details card above the chip, or below it when the top edge is tight. */ function showTrendTooltip(anchor,rows){
+    const tip=trendTooltip();
+    tip.replaceChildren(...rows.map(([key,value])=>{
+      const line=document.createElement('span'),name=document.createElement('span'),detail=document.createElement('b');
+      line.className='hud-trend-tip-row';
+      name.textContent=key;detail.textContent=value;
+      line.append(name,detail);
+      return line;
+    }));
+    tip.hidden=false;
+    const rect=anchor.getBoundingClientRect();
+    const width=tip.offsetWidth||240,height=tip.offsetHeight||220;
+    const left=Math.min(Math.max(8,rect.left),Math.max(8,window.innerWidth-width-8));
+    let top=rect.top-height-8;
+    if(top<8)top=Math.min(rect.bottom+8,window.innerHeight-height-8);
+    tip.style.left=`${Math.round(left)}px`;
+    tip.style.top=`${Math.round(top)}px`;
+  }
+  /** Hide the Last 10 details card. */ function hideTrendTooltip(){
+    const tip=document.getElementById('hud-trend-tooltip');
+    if(tip)tip.hidden=true;
+  }
+  /** Paint the last ten settled chips and the fifty-result win/loss dots beneath them. */ function renderPredictionTrend(){
+    const strip=$('prediction-trend'),list=$('prediction-trend-list'),dots=$('prediction-history-dots');
     if(!strip||!list)return;
-    const rows=window.PredictModel.recentPredictionTrend(account.user?account.predictions:[],{limit:6});
-    strip.hidden=!account.user||!rows.length;
-    if(strip.hidden){if(list.childNodes.length)list.replaceChildren();return;}
-    const signature=rows.map(row=>`${row.id}:${row.netCents}`).join('|');
+    const history=window.PredictModel.recentPredictionTrend(account.user?account.predictions:[],{limit:50});
+    const rows=history.slice(0,10);
+    strip.hidden=!account.user||!history.length;
+    if(strip.hidden){if(list.childNodes.length)list.replaceChildren();if(dots?.childNodes.length)dots.replaceChildren();return;}
+    const signature=history.map(row=>`${row.id}:${row.netCents}`).join('|');
+    if(!list.dataset.tipScroll){list.dataset.tipScroll='1';list.addEventListener('scroll',hideTrendTooltip,{passive:true});}
     if(list.dataset.signature===signature)return;
     list.dataset.signature=signature;
+    hideTrendTooltip();
     list.replaceChildren(...rows.map(row=>{
       const item=document.createElement('li');
       item.className=`hud-trend-item ${row.won?'win':'loss'}`;
+      item.tabIndex=0;
+      const details=lastTenDetails(row);
+      item.setAttribute('aria-label',details.map(([key,value])=>`${key}: ${value}`).join(', '));
       const movement=window.PredictSegmentCard.priceMovement(row.strike,row.close);
-      item.title=`${row.coin} · ${row.interval} · ${row.side==='up'?'Up':'Down'} · ${row.won?'Won':'Lost'} ${row.amount}`+(movement?`\nPrice ${moveText(movement)} (${price(row.strike)} → ${price(row.close)})`:'');
+      item.addEventListener('mouseenter',()=>showTrendTooltip(item,details));
+      item.addEventListener('focus',()=>showTrendTooltip(item,details));
+      item.addEventListener('mouseleave',hideTrendTooltip);
+      item.addEventListener('blur',hideTrendTooltip);
       const mark=document.createElement('span');
       mark.className='hud-trend-mark';
       mark.setAttribute('aria-hidden','true');
@@ -635,6 +704,17 @@
       sr.className='sr-only';
       sr.textContent=`${row.won?'Win':'Loss'} ${row.coin} ${row.interval} ${row.amount}`;
       item.append(mark,meta,sr);
+      return item;
+    }));
+    if(!dots)return;
+    dots.replaceChildren(...history.slice().reverse().map(row=>{
+      const item=document.createElement('li');
+      const dot=document.createElement('span');
+      dot.className=`hud-history-dot ${row.won?'win':'loss'}`;
+      dot.title=`${row.won?'Win':'Loss'} · ${row.coin} · ${row.interval} · ${row.amount}`;
+      dot.setAttribute('role','img');
+      dot.setAttribute('aria-label',dot.title);
+      item.append(dot);
       return item;
     }));
   }
