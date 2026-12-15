@@ -611,10 +611,14 @@
     const stake=Number.isFinite(row.costCents)?row.costCents/100:NaN;
     const shares=Number.isFinite(row.costCents)&&row.cents>0?row.costCents/row.cents:NaN;
     const movement=window.PredictSegmentCard?.priceMovement?.(row.strike,row.close);
+    const startDate=Number.isFinite(row.startsAt)?new Date(row.startsAt*1000).toISOString().slice(0,10):null;
+    const endDate=Number.isFinite(row.endsAt)?new Date(row.endsAt*1000).toISOString().slice(0,10):null;
+    const dateLabel=!startDate?'—':!endDate||startDate===endDate?`${startDate} UTC`:`${startDate} – ${endDate} UTC`;
     const windowLabel=Number.isFinite(row.startsAt)&&Number.isFinite(row.endsAt)?`${new Date(row.startsAt*1000).toISOString().slice(11,16)}–${new Date(row.endsAt*1000).toISOString().slice(11,16)} UTC`:'—';
-    const placed=Number.isFinite(row.createdAt)?`${new Date(row.createdAt*1000).toISOString().slice(11,19)} UTC`:'—';
+    const placed=Number.isFinite(row.createdAt)?`${new Date(row.createdAt*1000).toISOString().slice(0,10)} · ${new Date(row.createdAt*1000).toISOString().slice(11,19)} UTC`:'—';
     return [
       [`${row.coin} · ${row.interval}`,row.won?'Won':'Lost'],
+      ['Date',dateLabel],
       ['Side',row.side==='up'?'↑ Up':'↓ Down'],
       ['Stake',Number.isFinite(stake)?money(stake):'—'],
       ['Share price',Number.isFinite(row.cents)?`${row.cents}% · ${money(row.cents/100)}`:'—'],

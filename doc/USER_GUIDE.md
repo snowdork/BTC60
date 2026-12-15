@@ -128,7 +128,7 @@ placement time. The **Last 10** strip under the graph lists your ten most recent
 settled predictions, and **Active predictions** lists pending ones. Each chip
 puts the interval clock and coin icon on the top row, and shows the up/down
 percentage move in the chip. Hover or focus a Last 10 chip to open a details
-card above it: side, stake, share price, shares, start and close, move, return,
+card above it: date, side, stake, share price, shares, start and close, move, return,
 profit, window, and placement time. Directly under those chips, a
 **Last 50** row of small green and red dots shows the longer win/loss history,
 oldest on the left and newest on the right.

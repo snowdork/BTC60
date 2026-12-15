@@ -559,12 +559,14 @@ test('last 10 chips open a details tooltip above the chip',()=>{
   vm.runInContext(source.slice(start,end)+';renderPredictionTrend();',context);
   const chip=list.children[0];
   assert.equal(chip.className,'hud-trend-item win');
+  assert.match(chip['aria-label'],/Date: 1970-01-01 UTC/);
   assert.match(chip['aria-label'],/Stake: \$C 25\.00/);
   assert.match(chip['aria-label'],/Share price: 50%/);
   chip.listeners.mouseenter();
   const tip=body.children.find(child=>child.id==='hud-trend-tooltip');
   assert.equal(tip.hidden,false);
   assert.equal(tip.style.top,'12px');
+  assert.match(tip.textContent,/Date1970-01-01 UTC/);
   assert.match(tip.textContent,/Stake\$C 25\.00/);
   assert.match(tip.textContent,/Returned\$C 50\.00/);
   chip.listeners.mouseleave();
