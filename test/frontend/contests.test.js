@@ -34,9 +34,6 @@ test('daily grant remains available while the previous winner awaits settlement'
  assert.equal(s.get('all-time-leaders').children[0].children[1].textContent,'Alpha');
  assert.equal(s.get('all-time-leaders').children[0].children[2].textContent,'$C 90.00');
  assert.match(s.get('all-time-mine').textContent,/Your rank: 2 · \$C 25\.00/);
- assert.match(s.get('contest-reset-note').textContent,/Today's daily grant is \$C 10,000.00/);
- assert.match(s.get('contest-reset-note').textContent,/Stay logged on and active/);
- assert.match(s.get('contest-reset-note').textContent,/earn another \$C 10,000.00 this hour/);
  assert.equal(s.get('contest-winner').textContent,'Winner declared after all hourly predictions settle.');
 });
 test('lookup with no recorded hour clears stale results',async()=>{

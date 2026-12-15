@@ -144,13 +144,6 @@
     $('contest-reset').textContent=utc(wallet.resets_at);
     $('contest-tally').textContent=signed(wallet.net_cents);
     renderAllTime(snapshot.allTime);
-    const dailyNote=wallet.dailyBonusEligible
-      ?` Today's daily grant is ${credits(wallet.dailyBonusCredits*100)} (signup day, or you were active in the prior 24 hours).`
-      :` No daily grant today—stay active on a GMT day to unlock the next day's ${credits(wallet.dailyCredits*100)} daily bonus.`;
-    const bonusNote=wallet.hourGranted
-      ?` This hour's ${credits(wallet.hourlyCredits*100)} bonus is already in your balance. Keep playing and stay logged on for the next hour's free credits.`
-      :` Stay logged on and active, or place a prediction, to earn another ${credits(wallet.hourBonusCredits*100)} this hour.`;
-    $('contest-reset-note').textContent=`${dailyNote}${bonusNote} Settled winnings can be reused today. Unused credits do not carry past 00:00 GMT. End-of-day processing resets balances and finalizes yesterday's daily board after settlements complete.`;
     const previous=snapshot.previousDaily,dayReset=snapshot.dayReset;
     $('previous-daily-title').textContent=previous?`Top 10 · ${utc(previous.starts_at).slice(0,10)}`:'Top 10 · Yesterday';
     $('previous-daily-state').textContent=previous?({final:'FINAL DAILY RESULTS',open:'STILL OPEN',upcoming:'UPCOMING',awaiting_settlement:'AWAITING SETTLEMENT'}[previous.state]):'PREVIOUS DAY';
